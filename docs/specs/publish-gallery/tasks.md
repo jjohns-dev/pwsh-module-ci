@@ -14,22 +14,41 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
   - *Verify:* `ConvertFrom-Yaml` parses it; `Invoke-VerificationTest.ps1` still green (no existing case picks the file up).
 - [x] **B2. Structure tests.** Add `Describe 'publish-gallery.yml'` to `tests/Workflows.Tests.ps1` with the design's structure cases. *(AC 20)*
   - *Verify:* green; then, for each case, a scripted mutation of the YAML (restored in a `finally`, per AGENTS.md) turns that case red.
-- [ ] **B3. Suite scaffold.** Add `tests/PublishGallery.Tests.ps1`: body extraction by id, the stub prelude (`gh`, `Find-PSResource`, `Install-PSResource`, `Publish-PSResource`, each recording calls to `TestDrive:`), and the fixture builder (module, zip, variants). No guard cases yet; the end-to-end happy-path case arrives with B9. *(AC 19)*
+- [x] **B3. Suite scaffold.** Add `tests/PublishGallery.Tests.ps1`: body extraction by id, the stub prelude (`gh`, `Find-PSResource`, `Install-PSResource`, `Publish-PSResource`, each recording calls to `TestDrive:`), and the fixture builder (module, zip, variants). No guard cases yet; the end-to-end happy-path case arrives with B9. *(AC 19)*
   - *Verify:* the fixture builder produces `Fixture-v1.2.3.zip` whose expanded tree holds `Fixture/Fixture.psd1`; Pester discovers the file with no errors.
-- [ ] **B4. Key and tag** (steps 1–2). Cases: empty key fails; `v1.2` fails; `v1.2.3-beta1` notices and exits 0 with no `gh` call; `v1.2.3` proceeds. *(AC 9, 11, 13)*
+- [x] **B4. Key and tag** (steps 1–2). Cases: empty key fails; `v1.2` fails; `v1.2.3-beta1` notices and exits 0 with no `gh` call; `v1.2.3` proceeds. *(AC 9, 11, 13)*
   - *Verify:* the new cases green, both directions.
-- [ ] **B5. Release, asset, integrity** (steps 3–5). Cases: no release fails; zero and two matching assets fail and list the names; one matching asset beside a non-matching one proceeds; immutable with `verify-asset` exiting 1 fails; immutable with it passing proceeds; mutable notices and proceeds. *(AC 5, 6)*
+- [x] **B5. Release, asset, integrity** (steps 3–5). Cases: no release fails; zero and two matching assets fail and list the names; one matching asset beside a non-matching one proceeds; immutable with `verify-asset` exiting 1 fails; immutable with it passing proceeds; mutable notices and proceeds. *(AC 5, 6)*
   - *Verify:* green, both directions; the stubbed `gh` calls record the exact `release view` / `download` / `verify-asset` arguments.
-- [ ] **B6. Manifest** (step 6). Cases: missing `Fixture/Fixture.psd1` fails with the expected path; `ModuleVersion` 1.2.4 under `v1.2.3` fails printing both; a declared `Prerelease` fails; a correct manifest proceeds. *(AC 7, 11, 12)*
+- [x] **B6. Manifest** (step 6). Cases: missing `Fixture/Fixture.psd1` fails with the expected path; `ModuleVersion` 1.2.4 under `v1.2.3` fails printing both; a declared `Prerelease` fails; a correct manifest proceeds. *(AC 7, 11, 12)*
   - *Verify:* green, both directions.
-- [ ] **B7. Already published** (step 7). Cases: found → notice, exit 0, no install or publish call; `PackageNotFound` → proceeds; any other error fails. *(AC 10)*
+- [x] **B7. Already published** (step 7). Cases: found → notice, exit 0, no install or publish call; `PackageNotFound` → proceeds; any other error fails. *(AC 10)*
   - *Verify:* green, both directions.
-- [ ] **B8. `RequiredModules`** (step 8). Cases: none → no install call; a string, a `ModuleVersion`, a `RequiredVersion`, and a `ModuleVersion` + `MaximumVersion` entry → one install each with the mapped range (`latest`, `[v, )`, `[v]`, `[min, max]`); an install that throws fails. *(AC 4)*
+- [x] **B8. `RequiredModules`** (step 8). Cases: none → no install call; a string, a `ModuleVersion`, a `RequiredVersion`, and a `ModuleVersion` + `MaximumVersion` entry → one install each with the mapped range (none, `[v,)`, `[v]`, `[min,max]`, `(,v]`); an install that throws fails. *(AC 4)*
   - *Verify:* green, both directions; the recorded `-Version` strings match exactly.
-- [ ] **B9. Publish** (step 9) and the smoke case. Cases: the happy path calls `Publish-PSResource` once with `-Repository PSGallery`, the expanded module path and the key, and never with `-SkipDependenciesCheck` or `-SkipModuleManifestValidate`; a publish that throws fails with its message. *(AC 14)*
+- [x] **B9. Publish** (step 9) and the smoke case. Cases: the happy path calls `Publish-PSResource` once with `-Repository PSGallery`, the expanded module path and the key, and never with `-SkipDependenciesCheck` or `-SkipModuleManifestValidate`; a publish that throws fails with its message. *(AC 14)*
   - *Verify:* green, both directions.
-- [ ] **B10. Mutation pass over the guards.** For each guard in steps 1–7, a scripted mutation that deletes it (restored in a `finally`) turns its must-fail case red, and no other case. *(AC 19; AGENTS.md "a check that never fires looks identical to a check that passes")*
+- [x] **B10. Mutation pass over the guards.** For each guard in steps 1–7, a scripted mutation that deletes it (restored in a `finally`) turns its must-fail case red, and no other case. *(AC 19; AGENTS.md "a check that never fires looks identical to a check that passes")*
   - *Verify:* a table of guard → case that went red, pasted in the PR.
+  - *Result, 2026-11-28:* every mutation turned only its own cases red; the workflow was restored byte-for-byte after each.
+
+    | Mutation (step) | Cases that went red |
+    | --------------- | ------------------- |
+    | key check removed (1) | the 3 empty / whitespace / unset key cases |
+    | prerelease-tag skip removed (2) | prerelease tag skips with a notice |
+    | tag-format check removed (2) | the 3 non-vX.Y.Z tag cases |
+    | missing-release check removed (3) | no GitHub release |
+    | asset-count check removed (4) | no asset matches; two assets match |
+    | verify-asset failure removed (5) | immutable asset fails attestation |
+    | missing-manifest check removed (6) | zip has no manifest |
+    | version check removed (6) | ModuleVersion does not match the tag |
+    | manifest-Prerelease check removed (6) | manifest declares Prerelease |
+    | already-published skip removed (7) | already on the Gallery skips |
+    | lookup-error check removed (7) | Gallery lookup errors |
+    | install-failure exit removed (8) | entry cannot be installed |
+    | `[v,)` mapped as `[v]` (8) | maps Minimum to `[1.0.0,)` |
+    | publish-failure exit removed (9) | Publish-PSResource rejects the package |
+    | `-SkipDependenciesCheck` added (9) | never skips the dependency check |
 - [ ] **B11. ADR-0009.** `docs/adr/0009-github-release-is-the-source-of-truth.md`, Nygard format, via the `adr` skill: the release is the source of truth for every published copy; the reversible publish runs before the irreversible one; negative consequences from the design's Well-Architected check (no re-publish after 30 days, long-lived key).
   - *Verify:* the five sections present; it links the spec and #98.
 - [ ] **B12. Docs.** `AGENTS.md` (layout row, "three" → "four" reusable workflows, the new suite in *Validating a change*), `README.md` (workflows list), `docs/consumer-guide.md` (caller job, secret as a repository or environment secret, the environment input, key scope "Push new or update packages" for one package, 365-day rotation, prerelease tags not published, immutable releases recommended). *(AC 23)*

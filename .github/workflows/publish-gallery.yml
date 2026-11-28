@@ -61,4 +61,164 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
 
+          # Every gh call is checked by its exit code below, so each failure can name its own cause.
+          $PSNativeCommandUseErrorActionPreference = $false
+
+          # Every check runs before the upload, which is the only irreversible act: Gallery versions can be unlisted, never deleted.
+          function Exit-Publish ([System.String] $Message, [System.Management.Automation.SwitchParameter] $Notice) {
+              if ($Notice) {
+                  Write-Host -Object ('::notice::{0}' -f $Message)
+                  exit 0
+              }
+              Write-Host -Object ('::error::{0}' -f $Message)
+              exit 1
+          }
+
+          # 1. The key. required: true only proves the caller passes the secret; a secret that is passed but unset arrives empty.
+          if ([System.String]::IsNullOrWhiteSpace($env:PSGALLERY_API_KEY)) {
+              Exit-Publish -Message 'PSGALLERY_API_KEY is empty. Store the key as a repository or environment secret and pass it to this workflow by name.'
+          }
+
+          # 2. The tag. A prerelease tag is a deliberate act, so it skips rather than fails; anything else that is not vX.Y.Z fails.
+          $tag = $env:TAG
+          if ($tag -match '^v\d+\.\d+\.\d+-.+$') {
+              Exit-Publish -Notice -Message ('Tag [{0}] is a prerelease; prerelease tags are not published to the PowerShell Gallery.' -f $tag)
+          }
+          if ($tag -notmatch '^v(?<version>\d+\.\d+\.\d+)$') {
+              Exit-Publish -Message ('Tag [{0}] is not v<major>.<minor>.<patch>.' -f $tag)
+          }
+          $version = $Matches['version']
+
+          # 3. The GitHub release. It must exist first: it is the reversible publish, and its asset is what this job publishes.
+          $releaseJson = gh release view $tag --json 'isImmutable,assets'
+          if ($LASTEXITCODE -ne 0) {
+              Exit-Publish -Message ('No GitHub release for tag [{0}] in [{1}]. The GitHub release must exist before the Gallery publish; a dry-run release creates none.' -f $tag, $env:GH_REPO)
+          }
+          $release = ($releaseJson -join "`n") | ConvertFrom-Json
+
+          # 4. Exactly one <Module>-v<version>.zip, the file CreateBuildArtifact names and release.yml attaches.
+          $pattern = '^(?<module>.+)-v{0}\.zip$' -f [System.Text.RegularExpressions.Regex]::Escape($version)
+          $assetNames = @($release.assets | ForEach-Object -Process { $_.name })
+          $matching = @($assetNames | Where-Object -FilterScript { $_ -match $pattern })
+          if ($matching.Count -ne 1) {
+              Exit-Publish -Message ('Expected exactly one <Module>-v{0}.zip asset on release [{1}], found {2}. Assets: [{3}].' -f $version, $tag, $matching.Count, ($assetNames -join ', '))
+          }
+          $assetName = $matching[0]
+          $null = $assetName -match $pattern
+          $module = $Matches['module']
+
+          # 5. Download it and, on an immutable release, prove it is the attested asset.
+          $work = Join-Path -Path (Get-Location).Path -ChildPath 'publish-gallery'
+          New-Item -Path $work -ItemType 'Directory' -Force | Out-Null
+          gh release download $tag --pattern $assetName --dir $work --clobber
+          $zip = Join-Path -Path $work -ChildPath $assetName
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $zip -PathType 'Leaf')) {
+              Exit-Publish -Message ('Could not download [{0}] from release [{1}].' -f $assetName, $tag)
+          }
+          if ($release.isImmutable) {
+              gh release verify-asset $tag $zip
+              if ($LASTEXITCODE -ne 0) {
+                  Exit-Publish -Message ('[{0}] does not match the attested asset of immutable release [{1}].' -f $assetName, $tag)
+              }
+          }
+          else {
+              Write-Host -Object ('::notice::Release [{0}] is not immutable, so [{1}] was not verified against a release attestation.' -f $tag, $assetName)
+          }
+
+          # 6. The manifest, read as data: Test-ModuleManifest would need RequiredModules installed, and they are installed only once it passes.
+          $expanded = Join-Path -Path $work -ChildPath 'expanded'
+          Expand-Archive -LiteralPath $zip -DestinationPath $expanded -Force
+          $moduleDir = Join-Path -Path $expanded -ChildPath $module
+          $manifestPath = Join-Path -Path $moduleDir -ChildPath ('{0}.psd1' -f $module)
+          if (-not (Test-Path -LiteralPath $manifestPath -PathType 'Leaf')) {
+              Exit-Publish -Message ('Expected the manifest at [{0}/{0}.psd1] inside [{1}]; it is missing.' -f $module, $assetName)
+          }
+          $manifest = Import-PowerShellDataFile -LiteralPath $manifestPath
+          if ("$($manifest.ModuleVersion)" -ne $version) {
+              Exit-Publish -Message ('Tag [{0}] does not match ModuleVersion [{1}] in [{2}].' -f $tag, $manifest.ModuleVersion, $assetName)
+          }
+          $prerelease = "$($manifest.PrivateData.PSData.Prerelease)"
+          if (-not [System.String]::IsNullOrWhiteSpace($prerelease)) {
+              Exit-Publish -Message ('The manifest declares Prerelease [{0}], so it would publish {1}-{0} under release tag [{2}]. Prereleases are not published.' -f $prerelease, $version, $tag)
+          }
+
+          # The pinned PSResourceGet from the previous step, not whichever version the runner image bundles.
+          Import-Module -Name 'Microsoft.PowerShell.PSResourceGet' -RequiredVersion $env:PSRESOURCEGET_VERSION
+
+          # 7. Already published: skip, so a rerun after a successful upload is green. A missing version reports PackageNotFound
+          # alongside FindVersionConvertToPSResourceFailure (measured, PSResourceGet 1.3.1); anything without PackageNotFound is a failed lookup.
+          $findParams = @{
+              Name          = $module
+              Version       = $version
+              Repository    = 'PSGallery'
+              ErrorAction   = 'SilentlyContinue'
+              ErrorVariable = 'findErrors'
+          }
+          $found = Find-PSResource @findParams
+          if ($found) {
+              Exit-Publish -Notice -Message ('{0} {1} is already on the PowerShell Gallery; nothing to publish.' -f $module, $version)
+          }
+          $notFound = @($findErrors | Where-Object -FilterScript { $_.FullyQualifiedErrorId -like 'PackageNotFound,*' })
+          if ($findErrors.Count -gt 0 -and $notFound.Count -eq 0) {
+              Exit-Publish -Message ('Could not check the PowerShell Gallery for {0} {1}: {2}' -f $module, $version, $findErrors[0].Exception.Message)
+          }
+
+          # 8. RequiredModules, which manifest validation in Publish-PSResource needs installed, at the versions the manifest declares.
+          foreach ($entry in @($manifest.RequiredModules)) {
+              if ($null -eq $entry) {
+                  continue
+              }
+              $range = $null
+              if ($entry -is [System.String]) {
+                  $name = $entry
+              }
+              else {
+                  $name = $entry.ModuleName
+                  if ($entry.RequiredVersion) {
+                      $range = '[{0}]' -f $entry.RequiredVersion
+                  }
+                  elseif ($entry.ModuleVersion -and $entry.MaximumVersion) {
+                      $range = '[{0},{1}]' -f $entry.ModuleVersion, $entry.MaximumVersion
+                  }
+                  elseif ($entry.ModuleVersion) {
+                      $range = '[{0},)' -f $entry.ModuleVersion
+                  }
+                  elseif ($entry.MaximumVersion) {
+                      $range = '(,{0}]' -f $entry.MaximumVersion
+                  }
+              }
+              $installParams = @{
+                  Name            = $name
+                  Repository      = 'PSGallery'
+                  TrustRepository = $true
+                  Scope           = 'CurrentUser'
+                  ErrorAction     = 'Stop'
+              }
+              if ($range) {
+                  $installParams['Version'] = $range
+              }
+              try {
+                  Install-PSResource @installParams
+              }
+              catch {
+                  Exit-Publish -Message ('Could not install RequiredModules entry [{0}] {1}: {2}' -f $name, $range, $PSItem.Exception.Message)
+              }
+          }
+
+          # 9. The upload. No -SkipDependenciesCheck or -SkipModuleManifestValidate: what the tool rejects, the Gallery would too.
+          $publishParams = @{
+              Path        = $moduleDir
+              Repository  = 'PSGallery'
+              ApiKey      = $env:PSGALLERY_API_KEY
+              ErrorAction = 'Stop'
+          }
+          try {
+              Publish-PSResource @publishParams
+          }
+          catch {
+              Exit-Publish -Message ('Publish-PSResource rejected {0} {1}: {2}' -f $module, $version, $PSItem.Exception.Message)
+          }
+          Write-Host -Object ('Published {0} {1} to the PowerShell Gallery.' -f $module, $version)
+
+          # Explicit: $LASTEXITCODE still holds the last gh call's code.
           exit 0
