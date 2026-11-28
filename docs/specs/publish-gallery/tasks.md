@@ -58,9 +58,9 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
 - [x] **B13. Full local run.** `pwsh -File tests/Invoke-VerificationTest.ps1` on macOS.
   - *Verify:* exits 0; the passed count rises by the number of cases added in B2–B9.
   - *Result, 2026-11-28:* exit 0, 347 passed (baseline 303, plus 10 structure and 34 step cases).
-- [ ] **B14. PR.** Push the branch, open the PR (spec and implementation together), record the ADR-0002 minor classification against the nine consumers (no input or job removed or renamed; `release.yml` byte-identical). **[approval]** *(AC 2, 3, 22)*
+- [x] **B14. PR.** [#103](https://github.com/jjohns-dev/pwsh-module-ci/pull/103); `actionlint` green, 347 passed on ubuntu and on windows, `release.yml` diff empty. Push the branch, open the PR (spec and implementation together), record the ADR-0002 minor classification against the nine consumers (no input or job removed or renamed; `release.yml` byte-identical). **[approval]** *(AC 2, 3, 22)*
   - *Verify:* `actionlint` green (AC 22); `verify Pester result step` green on ubuntu and windows; `git diff origin/main -- .github/workflows/release.yml` empty.
-- [ ] **B15. Merge.** First push a commit changing ADR-0009's Status from `Proposed` to `Accepted`, dated that day, once the PR review agrees (the `adr` skill: acceptance happens before merge). **[approval]**
+- [x] **B15. Merge.** First push a commit changing ADR-0009's Status from `Proposed` to `Accepted`, dated that day, once the PR review agrees (the `adr` skill: acceptance happens before merge). **[approval]**
   - *Verify:* ADR-0009 reads `Accepted — <date>` on `main`; `main` carries the change; the branch is deleted.
 
 ## C. Release `v2.4.0` (tag only; `v2` does not move yet)
