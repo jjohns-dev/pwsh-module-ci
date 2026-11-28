@@ -2,7 +2,7 @@
 
 - **Tracking:** [#98](https://github.com/jjohns-dev/pwsh-module-ci/issues/98)
 - **Requirements:** [requirements.md](requirements.md) (approved 2026-11-28, AC 4 and AC 21 amended)
-- **Status:** Draft — 2026-11-28
+- **Status:** Approved — 2026-11-28
 
 ## Approach
 
@@ -152,7 +152,8 @@ No `artifact-name`, no `dry-run`: the release asset is the source and its existe
 | `tests/WorkflowStep.Helpers.ps1` | Likely unchanged. Stubs are prepended to the body by the test, so `Invoke-StepBody` needs no new parameter. If a `-Prelude` parameter reads better, it's a small, backward-compatible addition. |
 | `AGENTS.md` | Layout table row; the "three reusable workflows" sentence becomes four; validating-a-change paragraph names the new suite. |
 | `README.md` | Workflows list. |
-| `docs/consumer-guide.md` | Caller job, the secret and where to store it, the environment input, key scope and rotation, prerelease tags not published (AC 23). |
+| `docs/consumer-guide.md` | Caller job, the secret and where to store it, the environment input, key scope and rotation, prerelease tags not published (AC 23). Recommends immutable releases: both kinds publish, but only an immutable one gets the `verify-asset` check. |
+| `docs/adr/0009-github-release-is-the-source-of-truth.md` | New ADR (see *ADR check*). |
 | `.github/workflows/actionlint.yml` | Unchanged if it lints every workflow file; to confirm while implementing. |
 | `.github/workflows/self-test.yml` | Unchanged. The new suite needs only PSResourceGet, which ships with the runners' pwsh; to confirm on the first PR run. |
 
@@ -217,6 +218,6 @@ The change adds a new public interface (a reusable workflow) and an irreversible
 
 ### ADR check
 
-One candidate: **the GitHub release is the source of truth for every published copy of a consumer's module, and the reversible publish (GitHub) always runs before the irreversible one (Gallery).** It constrains how any future distribution channel is added, not just this workflow, which is the cross-cutting, durable kind of decision the spec workflow promotes to an ADR rather than leaving in a spec. Proposed as ADR-0009, written alongside the implementation; your call whether it earns one.
+One candidate: **the GitHub release is the source of truth for every published copy of a consumer's module, and the reversible publish (GitHub) always runs before the irreversible one (Gallery).** It constrains how any future distribution channel is added, not just this workflow, which is the cross-cutting, durable kind of decision the spec workflow promotes to an ADR rather than leaving in a spec. Accepted 2026-11-28: ADR-0009, written alongside the implementation.
 
 Everything else here is feature-local.
