@@ -55,8 +55,9 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
   - *Verify:* the five sections present; it links the spec and #98.
 - [x] **B12. Docs.** `AGENTS.md` (layout row, "three" → "four" reusable workflows, the new suite in *Validating a change*), `README.md` (workflows list), `docs/consumer-guide.md` (caller job, secret as a repository or environment secret, the environment input, key scope "Push new or update packages" for one package, 365-day rotation, prerelease tags not published, immutable releases recommended). *(AC 23)*
   - *Verify:* every AC 23 item found in the guide by a read-through against the list; links resolve.
-- [ ] **B13. Full local run.** `pwsh -File tests/Invoke-VerificationTest.ps1` on macOS.
+- [x] **B13. Full local run.** `pwsh -File tests/Invoke-VerificationTest.ps1` on macOS.
   - *Verify:* exits 0; the passed count rises by the number of cases added in B2–B9.
+  - *Result, 2026-11-28:* exit 0, 347 passed (baseline 303, plus 10 structure and 34 step cases).
 - [ ] **B14. PR.** Push the branch, open the PR (spec and implementation together), record the ADR-0002 minor classification against the nine consumers (no input or job removed or renamed; `release.yml` byte-identical). **[approval]** *(AC 2, 3, 22)*
   - *Verify:* `actionlint` green (AC 22); `verify Pester result step` green on ubuntu and windows; `git diff origin/main -- .github/workflows/release.yml` empty.
 - [ ] **B15. Merge.** First push a commit changing ADR-0009's Status from `Proposed` to `Accepted`, dated that day, once the PR review agrees (the `adr` skill: acceptance happens before merge). **[approval]**
