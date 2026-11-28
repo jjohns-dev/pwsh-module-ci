@@ -10,7 +10,7 @@ Tasks run in order. Each one leaves the branch green: the suite passes after eve
 
 All work, the spec included, lands in one PR from the branch `docs/spec-publish-gallery` (decided 2026-11-28: a separate spec PR, as in #89/#90, buys nothing here).
 
-- [ ] **B1. Workflow skeleton.** Add `.github/workflows/publish-gallery.yml` as in the design: `on.workflow_call` with the `environment` input and the required `PSGALLERY_API_KEY` secret, `permissions: {}`, the `PSRESOURCEGET_VERSION` pin, the `publish` job with its `if:`, `environment:`, `contents: read`, the install step, and a `Publish the module` step (`id: publish`) whose body so far only sets `$ErrorActionPreference` and exits 0. *(AC 1, 8, 13, 15, 16, 18)*
+- [x] **B1. Workflow skeleton.** Add `.github/workflows/publish-gallery.yml` as in the design: `on.workflow_call` with the `environment` input and the required `PSGALLERY_API_KEY` secret, `permissions: {}`, the `PSRESOURCEGET_VERSION` pin, the `publish` job with its `if:`, `environment:`, `contents: read`, the install step, and a `Publish the module` step (`id: publish`) whose body so far only sets `$ErrorActionPreference` and exits 0. *(AC 1, 8, 13, 15, 16, 18)*
   - *Verify:* `ConvertFrom-Yaml` parses it; `Invoke-VerificationTest.ps1` still green (no existing case picks the file up).
 - [ ] **B2. Structure tests.** Add `Describe 'publish-gallery.yml'` to `tests/Workflows.Tests.ps1` with the design's structure cases. *(AC 20)*
   - *Verify:* green; then, for each case, a scripted mutation of the YAML (restored in a `finally`, per AGENTS.md) turns that case red.

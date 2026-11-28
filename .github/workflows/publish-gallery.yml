@@ -1,0 +1,64 @@
+name: publish-gallery
+run-name: publish-gallery
+
+# Publishes a consumer's module to the PowerShell Gallery from the zip on its tag's GitHub
+# release. Called after release.yml; calling it is the opt-in. Spec: docs/specs/publish-gallery/.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: >-
+          Deployment environment for the publish job, for example one with required reviewers.
+          The caller still passes PSGALLERY_API_KEY by name, even when the secret exists only in that environment.
+        type: string
+        required: false
+        default: ''
+    secrets:
+      PSGALLERY_API_KEY:
+        description: 'PowerShell Gallery API key, scoped to this one package with "Push new or update packages"'
+        required: true
+
+permissions: {}
+
+env:
+  # A build tool, so pinned per ADR-0008. Not in Build/depend.psd1, which every consumer build installs.
+  PSRESOURCEGET_VERSION: '1.3.1'
+
+jobs:
+  publish:
+    name: publish
+    # A job-level skip, not a failing step, so a consumer's pull_request dry run shows skipped, not red.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read # gh release view, download and verify-asset on the caller's repository
+    steps:
+      - name: Install PSResourceGet
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $installParams = @{
+              Name            = 'Microsoft.PowerShell.PSResourceGet'
+              Version         = $env:PSRESOURCEGET_VERSION
+              Repository      = 'PSGallery'
+              TrustRepository = $true
+              Scope           = 'CurrentUser'
+              ErrorAction     = 'Stop'
+          }
+          Install-PSResource @installParams
+
+      - name: Publish the module
+        id: publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          exit 0
