@@ -2,18 +2,13 @@
 
 - **Tracking:** [#98](https://github.com/jjohns-dev/pwsh-module-ci/issues/98)
 - **Requirements:** [requirements.md](requirements.md) · **Design:** [design.md](design.md) (both approved 2026-11-28)
-- **Status:** Draft — 2026-11-28
+- **Status:** Approved — 2026-11-28 (single branch, see B)
 
-Tasks run in order. Each one leaves `main`-bound work green: the suite passes after every task in part B. Anything that writes outside this clone (push, PR, merge, tag, release, a consumer PR, a ruleset, a secret, the Gallery) is marked **[approval]** and waits for an explicit go-ahead at that point, per the org-write rule.
+Tasks run in order. Each one leaves the branch green: the suite passes after every task in part B. Part A (a separate spec PR) was dropped on approval. Anything that writes outside this clone (push, PR, merge, tag, release, a consumer PR, a ruleset, a secret, the Gallery) is marked **[approval]** and waits for an explicit go-ahead at that point, per the org-write rule.
 
-## A. Land the spec
+## B. Implement
 
-- [ ] **A1.** Push `docs/spec-publish-gallery` and open a PR with the three spec files. **[approval]**
-  - *Verify:* `actionlint` and `verify Pester result step` green on the PR; nothing outside `docs/specs/publish-gallery/` changed (`git diff --stat origin/main`).
-- [ ] **A2.** Merge it. **[approval]**
-  - *Verify:* `main` carries the three files; the branch is deleted.
-
-## B. Implement (branch `feat/publish-gallery`, from `main` after A2)
+All work, the spec included, lands in one PR from the branch `docs/spec-publish-gallery` (decided 2026-11-28: a separate spec PR, as in #89/#90, buys nothing here).
 
 - [ ] **B1. Workflow skeleton.** Add `.github/workflows/publish-gallery.yml` as in the design: `on.workflow_call` with the `environment` input and the required `PSGALLERY_API_KEY` secret, `permissions: {}`, the `PSRESOURCEGET_VERSION` pin, the `publish` job with its `if:`, `environment:`, `contents: read`, the install step, and a `Publish the module` step (`id: publish`) whose body so far only sets `$ErrorActionPreference` and exits 0. *(AC 1, 8, 13, 15, 16, 18)*
   - *Verify:* `ConvertFrom-Yaml` parses it; `Invoke-VerificationTest.ps1` still green (no existing case picks the file up).
@@ -41,7 +36,7 @@ Tasks run in order. Each one leaves `main`-bound work green: the suite passes af
   - *Verify:* every AC 23 item found in the guide by a read-through against the list; links resolve.
 - [ ] **B13. Full local run.** `pwsh -File tests/Invoke-VerificationTest.ps1` on macOS.
   - *Verify:* exits 0; the passed count rises by the number of cases added in B2–B9.
-- [ ] **B14. PR.** Push `feat/publish-gallery`, open the PR, record the ADR-0002 minor classification against the nine consumers (no input or job removed or renamed; `release.yml` byte-identical). **[approval]** *(AC 2, 3, 22)*
+- [ ] **B14. PR.** Push the branch, open the PR (spec and implementation together), record the ADR-0002 minor classification against the nine consumers (no input or job removed or renamed; `release.yml` byte-identical). **[approval]** *(AC 2, 3, 22)*
   - *Verify:* `actionlint` green (AC 22); `verify Pester result step` green on ubuntu and windows; `git diff origin/main -- .github/workflows/release.yml` empty.
 - [ ] **B15. Merge.** **[approval]**
   - *Verify:* `main` carries the change; the branch is deleted.
