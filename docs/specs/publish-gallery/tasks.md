@@ -51,7 +51,7 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
     | `ModuleVersion` pinned in `Get-HarnessDependency` only (harness side) | agrees with the harness, and nothing else |
     | publish-failure exit removed (9) | Publish-PSResource rejects the package |
     | `-SkipDependenciesCheck` added (9) | never skips the dependency check |
-- [ ] **B11. ADR-0009.** `docs/adr/0009-github-release-is-the-source-of-truth.md`, Nygard format, via the `adr` skill: the release is the source of truth for every published copy; the reversible publish runs before the irreversible one; negative consequences from the design's Well-Architected check (no re-publish after 30 days, long-lived key).
+- [x] **B11. ADR-0009.** Committed as `Proposed`; B15 flips it to `Accepted` before merge. `docs/adr/0009-github-release-is-the-source-of-truth.md`, Nygard format, via the `adr` skill: the release is the source of truth for every published copy; the reversible publish runs before the irreversible one; negative consequences from the design's Well-Architected check (no re-publish after 30 days, long-lived key).
   - *Verify:* the five sections present; it links the spec and #98.
 - [ ] **B12. Docs.** `AGENTS.md` (layout row, "three" → "four" reusable workflows, the new suite in *Validating a change*), `README.md` (workflows list), `docs/consumer-guide.md` (caller job, secret as a repository or environment secret, the environment input, key scope "Push new or update packages" for one package, 365-day rotation, prerelease tags not published, immutable releases recommended). *(AC 23)*
   - *Verify:* every AC 23 item found in the guide by a read-through against the list; links resolve.
@@ -59,8 +59,8 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
   - *Verify:* exits 0; the passed count rises by the number of cases added in B2–B9.
 - [ ] **B14. PR.** Push the branch, open the PR (spec and implementation together), record the ADR-0002 minor classification against the nine consumers (no input or job removed or renamed; `release.yml` byte-identical). **[approval]** *(AC 2, 3, 22)*
   - *Verify:* `actionlint` green (AC 22); `verify Pester result step` green on ubuntu and windows; `git diff origin/main -- .github/workflows/release.yml` empty.
-- [ ] **B15. Merge.** **[approval]**
-  - *Verify:* `main` carries the change; the branch is deleted.
+- [ ] **B15. Merge.** First push a commit changing ADR-0009's Status from `Proposed` to `Accepted`, dated that day, once the PR review agrees (the `adr` skill: acceptance happens before merge). **[approval]**
+  - *Verify:* ADR-0009 reads `Accepted — <date>` on `main`; `main` carries the change; the branch is deleted.
 
 ## C. Release `v2.4.0` (tag only; `v2` does not move yet)
 
