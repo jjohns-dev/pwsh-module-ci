@@ -115,7 +115,9 @@ Each failure writes `::error::` with the values involved, then exits 1. Each ski
 
 The manifest is read with `Import-PowerShellDataFile`, not `Test-ModuleManifest`, because the latter needs `RequiredModules` installed, and step 6 runs before step 8 on purpose: there's no point installing dependencies for a manifest that is about to be rejected.
 
-**`RequiredModules` → `Install-PSResource -Version`:** a string entry installs the latest version. A hashtable maps `RequiredVersion` → `[v]`, `ModuleVersion` (a minimum) → `[v,)`, and `MaximumVersion` → `(,v]`, combined as `[min,max]` when both bounds are present. All four forms were checked against `Find-PSResource -Version` on 2026-11-28. Installs use `-Repository PSGallery -TrustRepository -Scope CurrentUser`.
+**`RequiredModules` resolve exactly as the harness resolves them** (ADR-0008, `Get-HarnessDependency`), so the upload validates against the dependency versions the build tested. A string entry, or a hashtable with only `ModuleVersion`, installs latest, with no `-Version`, because the latest release satisfies a minimum. `RequiredVersion` installs that exact version, passed as a bare `-Version '<v>'`, which PSResourceGet treats as an exact pin. `MaximumVersion` fails with the harness's own message, because a NuGet range does not resolve to its newest member (`docs/dependency-stack.md`). Every entry is resolved before any is installed. Installs use `-Repository PSGallery -TrustRepository -Scope CurrentUser`.
+
+*Corrected during implementation, 2026-11-28, re-approved:* the approved draft mapped each entry to a NuGet range (`[v,)`, `[min,max]`, `(,v]`). That contradicted ADR-0008, and could have validated the upload against older dependency versions than the build tested. The step now mirrors the harness instead of calling it, since AC 4 rules out a harness checkout. A drift test in `PublishGallery.Tests.ps1` runs the real `Get-HarnessDependency` and the step on the same manifest and requires the same result, so a change to either copy of the rule fails the required check.
 
 **Step 7 distinguishes "absent" from "lookup failed"** by the errors' `FullyQualifiedErrorId`. Measured on 2026-11-28 with PSResourceGet 1.3.1: a missing version, or a missing package, returns `$null` with **two** errors, `PackageNotFound,…FindPSResource` and `FindVersionConvertToPSResourceFailure,…FindPSResource` ("Package does not exist on the server"). So "absent" is any `PackageNotFound` error among them, and "lookup failed" is errors with no `PackageNotFound` at all. Treating every error as absent would be harmless, because the Gallery rejects a duplicate upload, but it would turn an outage into a confusing publish error instead of a clear lookup error.
 
@@ -180,7 +182,8 @@ No `artifact-name`, no `dry-run`: the release asset is the source and its existe
 | `ModuleVersion` 1.2.4 under tag `v1.2.3` | equal |
 | manifest declares `Prerelease` | doesn't |
 | `Find-PSResource` errors with something other than `PackageNotFound` | `PackageNotFound` → publishes |
-| `Install-PSResource` throws for a `RequiredModules` entry | entries installed with the mapped version ranges, then publishes |
+| `Install-PSResource` throws for a `RequiredModules` entry | entries installed as the harness resolves them, then publishes |
+| an entry declares `MaximumVersion` (alone, or with `ModuleVersion`) | the step and `Get-HarnessDependency` agree on the same manifest |
 | | tag `v1.2.3-beta1` → notice, exit 0, no release lookup, no publish |
 | | already on the Gallery → notice, exit 0, no publish |
 
@@ -202,7 +205,7 @@ No `artifact-name`, no `dry-run`: the release asset is the source and its existe
 - **`gh release verify-asset` under `contents: read`.** It worked locally with my full-scope token. Whether the job's `GITHUB_TOKEN` with only `contents: read` can read the attestation is unverified; AC 21(b) proves it. If it can't, the job adds `attestations: read`, which the design can only confirm on a real run.
 - **The runner's `gh` version.** `verify-asset` exists in gh 2.106.0 (local). The `ubuntu-latest` image's gh version is unverified; an older gh without the subcommand would fail step 5 on immutable releases. AC 21 covers it.
 - **Stubs can drift from the real tools.** The suites prove the logic against what the stubs return; the real `gh` and PSResourceGet output formats are proven only by AC 21. The stubs model only what was measured on 2026-11-28 (the `gh` JSON fields above, `release not found` exit 1, `PackageNotFound`).
-- **The `RequiredModules` path isn't exercised by the proof** (PS.YNAB declares none). It rests on the suites until AWSAutomation or SecurityTools adopts. The version-range mapping is the most likely place for a mistake.
+- **The `RequiredModules` path isn't exercised by the proof** (PS.YNAB declares none). It rests on the suites until AWSAutomation or SecurityTools adopts. The rule is held in two places, the harness and the step, and the drift test keeps them together.
 - **A partial failure.** If the upload succeeds and the job then fails (a timeout, say), a rerun takes the already-published skip (AC 10). The accepted cost, already in the requirements, is that the skip can't tell our upload from anyone else's.
 
 ### Well-Architected check

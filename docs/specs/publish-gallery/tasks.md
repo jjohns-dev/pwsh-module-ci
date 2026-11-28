@@ -24,8 +24,8 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
   - *Verify:* green, both directions.
 - [x] **B7. Already published** (step 7). Cases: found → notice, exit 0, no install or publish call; `PackageNotFound` → proceeds; any other error fails. *(AC 10)*
   - *Verify:* green, both directions.
-- [x] **B8. `RequiredModules`** (step 8). Cases: none → no install call; a string, a `ModuleVersion`, a `RequiredVersion`, and a `ModuleVersion` + `MaximumVersion` entry → one install each with the mapped range (none, `[v,)`, `[v]`, `[min,max]`, `(,v]`); an install that throws fails. *(AC 4)*
-  - *Verify:* green, both directions; the recorded `-Version` strings match exactly.
+- [x] **B8. `RequiredModules`** (step 8). Cases: none → no install call; a string and a `ModuleVersion` entry → installed with no `-Version`; a `RequiredVersion` entry → a bare `-Version` exact pin; a `MaximumVersion` entry, alone or with `ModuleVersion`, fails with nothing installed; an install that throws fails; a drift test requires the step and the harness's `Get-HarnessDependency` to agree on the same manifest. *(AC 4; ADR-0008)* *Corrected 2026-11-28 and re-approved: the first version mapped entries to NuGet ranges, against ADR-0008; see the design.*
+  - *Verify:* green, both directions; the recorded `-Version` values match exactly; mutating the rule in the step alone, or in the harness alone, turns the drift test red.
 - [x] **B9. Publish** (step 9) and the smoke case. Cases: the happy path calls `Publish-PSResource` once with `-Repository PSGallery`, the expanded module path and the key, and never with `-SkipDependenciesCheck` or `-SkipModuleManifestValidate`; a publish that throws fails with its message. *(AC 14)*
   - *Verify:* green, both directions.
 - [x] **B10. Mutation pass over the guards.** For each guard in steps 1–7, a scripted mutation that deletes it (restored in a `finally`) turns its must-fail case red, and no other case. *(AC 19; AGENTS.md "a check that never fires looks identical to a check that passes")*
@@ -46,7 +46,9 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
     | already-published skip removed (7) | already on the Gallery skips |
     | lookup-error check removed (7) | Gallery lookup errors |
     | install-failure exit removed (8) | entry cannot be installed |
-    | `[v,)` mapped as `[v]` (8) | maps Minimum to `[1.0.0,)` |
+    | `ModuleVersion` pinned as `[v,)` in the step (8, re-run after the correction) | installs Minimum at latest; agrees with the harness |
+    | `MaximumVersion` accepted in the step (8, re-run) | the 2 MaximumVersion cases; the 2 harness-agreement refusals |
+    | `ModuleVersion` pinned in `Get-HarnessDependency` only (harness side) | agrees with the harness, and nothing else |
     | publish-failure exit removed (9) | Publish-PSResource rejects the package |
     | `-SkipDependenciesCheck` added (9) | never skips the dependency check |
 - [ ] **B11. ADR-0009.** `docs/adr/0009-github-release-is-the-source-of-truth.md`, Nygard format, via the `adr` skill: the release is the source of truth for every published copy; the reversible publish runs before the irreversible one; negative consequences from the design's Well-Architected check (no re-publish after 30 days, long-lived key).

@@ -109,10 +109,20 @@ BeforeAll {
                 "        'Plain'"
                 "        @{ ModuleName = 'Minimum'; ModuleVersion = '1.0.0' }"
                 "        @{ ModuleName = 'Exact'; RequiredVersion = '2.0.0' }"
-                "        @{ ModuleName = 'Ranged'; ModuleVersion = '1.0.0'; MaximumVersion = '1.9.9' }"
-                "        @{ ModuleName = 'Capped'; MaximumVersion = '3.0.0' }"
                 "    )"
             ))
+        MaximumOnly      = New-FixtureZip -Label 'maximum-only' -ManifestLines (Get-ManifestLines -Extra @(
+                "    RequiredModules = @('Plain', @{ ModuleName = 'Capped'; MaximumVersion = '3.0.0' })"
+            ))
+        MinimumAndMaximum = New-FixtureZip -Label 'minimum-and-maximum' -ManifestLines (Get-ManifestLines -Extra @(
+                "    RequiredModules = @(@{ ModuleName = 'Ranged'; ModuleVersion = '1.0.0'; MaximumVersion = '1.9.9' })"
+            ))
+    }
+    # THE UNZIPPED MANIFESTS, FOR THE HARNESS SIDE OF THE DRIFT CHECK
+    $stagedManifest = @{
+        RequiredModules   = Join-Path -Path $TestDrive -ChildPath 'staging-required/Fixture/Fixture.psd1'
+        MaximumOnly       = Join-Path -Path $TestDrive -ChildPath 'staging-maximum-only/Fixture/Fixture.psd1'
+        MinimumAndMaximum = Join-Path -Path $TestDrive -ChildPath 'staging-minimum-and-maximum/Fixture/Fixture.psd1'
     }
 
     # ONE RUN OF THE BODY. $Config overrides the happy-path defaults; $Environment overrides TAG and the key.
@@ -303,26 +313,56 @@ Describe -Name 'publish-gallery.yml publish step' -Fixture {
         }
         It -Name 'installs every entry from PSGallery, then publishes' -Test {
             $run.ExitCode | Should -Be 0 -Because $run.Output
-            @($run.Installs | ForEach-Object -Process { $_.Name }) | Should -Be @('Plain', 'Minimum', 'Exact', 'Ranged', 'Capped')
+            @($run.Installs | ForEach-Object -Process { $_.Name }) | Should -Be @('Plain', 'Minimum', 'Exact')
             @($run.Installs | Where-Object -FilterScript { $_.Repository -ne 'PSGallery' }) | Should -HaveCount 0
             $run.Publish | Should -HaveCount 1
         }
-        It -Name 'maps <Name> to the version range <Range>' -ForEach @(
-            @{ Name = 'Plain'; Range = $null }
-            @{ Name = 'Minimum'; Range = '[1.0.0,)' }
-            @{ Name = 'Exact'; Range = '[2.0.0]' }
-            @{ Name = 'Ranged'; Range = '[1.0.0,1.9.9]' }
-            @{ Name = 'Capped'; Range = '(,3.0.0]' }
+        It -Name 'installs <Name> <Verdict>, as ADR-0008 resolves it' -ForEach @(
+            @{ Name = 'Plain'; Version = $null; Verdict = 'at latest' }
+            @{ Name = 'Minimum'; Version = $null; Verdict = 'at latest, which satisfies its minimum' }
+            @{ Name = 'Exact'; Version = '2.0.0'; Verdict = 'pinned exactly, as a bare version' }
         ) -Test {
             $install = @($run.Installs | Where-Object -FilterScript { $_.Name -eq $Name })
             $install | Should -HaveCount 1
-            $install[0].Version | Should -Be $Range
+            $install[0].Version | Should -Be $Version
+        }
+        It -Name 'fails without installing or publishing when an entry declares MaximumVersion: <Fixture>' -ForEach @(
+            @{ Fixture = 'MaximumOnly'; Module = 'Capped' }
+            @{ Fixture = 'MinimumAndMaximum'; Module = 'Ranged' }
+        ) -Test {
+            $failed = Invoke-Publish -Config @{ ZipPath = $zips[$Fixture] }
+            $failed.ExitCode | Should -Be 1
+            $failed.Output | Should -Match ('RequiredModules entry \[{0}\] declares MaximumVersion, which the harness does not resolve' -f $Module)
+            $failed.Installs | Should -HaveCount 0
+            $failed.Publish | Should -HaveCount 0
         }
         It -Name 'fails without publishing when an entry cannot be installed' -Test {
             $failed = Invoke-Publish -Config @{ ZipPath = $zips['RequiredModules']; InstallFails = @('Exact') }
             $failed.ExitCode | Should -Be 1
-            $failed.Output | Should -Match 'Could not install RequiredModules entry \[Exact\] \[2\.0\.0\]: No match was found for Exact'
+            $failed.Output | Should -Match 'Could not install RequiredModules entry \[Exact\] 2\.0\.0: No match was found for Exact'
             $failed.Publish | Should -HaveCount 0
+        }
+    }
+
+    # THE STEP MIRRORS THE HARNESS'S RESOLUTION RATHER THAN CALLING IT (NO HARNESS CHECKOUT, AC 4),
+    # SO THE TWO COPIES OF THE ADR-0008 RULE ARE HELD TOGETHER HERE: CHANGE ONE AND THIS GOES RED.
+    Context -Name 'agreement with the harness''s Get-HarnessDependency' -Fixture {
+        BeforeAll {
+            . (Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Build' -AdditionalChildPath 'Harness.Functions.ps1')
+            $dependPath = Join-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -ChildPath 'Build' -AdditionalChildPath 'depend.psd1'
+        }
+        It -Name 'installs the same names at the same versions the harness resolves' -Test {
+            $harness = @(Get-HarnessDependency -DependPath $dependPath -ManifestPath $stagedManifest['RequiredModules'] | Where-Object -FilterScript { $_.Source -eq 'Manifest' })
+            $step = Invoke-Publish -Config @{ ZipPath = $zips['RequiredModules'] }
+            $harness | Should -Not -BeNullOrEmpty
+            @($step.Installs | ForEach-Object -Process { '{0}={1}' -f $_.Name, $_.Version }) | Should -Be @($harness | ForEach-Object -Process { '{0}={1}' -f $_.Name, $_.Version })
+        }
+        It -Name 'refuses a MaximumVersion entry, as the harness does: <Fixture>' -ForEach @(
+            @{ Fixture = 'MaximumOnly' }
+            @{ Fixture = 'MinimumAndMaximum' }
+        ) -Test {
+            { Get-HarnessDependency -DependPath $dependPath -ManifestPath $stagedManifest[$Fixture] } | Should -Throw -ExpectedMessage '*declares MaximumVersion*'
+            (Invoke-Publish -Config @{ ZipPath = $zips[$Fixture] }).ExitCode | Should -Be 1
         }
     }
 

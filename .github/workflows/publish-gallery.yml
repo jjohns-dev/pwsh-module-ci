@@ -163,45 +163,41 @@ jobs:
               Exit-Publish -Message ('Could not check the PowerShell Gallery for {0} {1}: {2}' -f $module, $version, $findErrors[0].Exception.Message)
           }
 
-          # 8. RequiredModules, which manifest validation in Publish-PSResource needs installed, at the versions the manifest declares.
-          foreach ($entry in @($manifest.RequiredModules)) {
+          # 8. RequiredModules, which manifest validation in Publish-PSResource needs installed. Resolved exactly as the harness's
+          # Get-HarnessDependency resolves them (ADR-0008), so the upload validates against what the build tested: latest, unless
+          # RequiredVersion pins it (a bare -Version is an exact pin); MaximumVersion refused, since a range does not resolve to its
+          # newest member. Every entry is resolved before any is installed. PublishGallery.Tests.ps1 checks the two stay in step.
+          $dependencies = foreach ($entry in @($manifest.RequiredModules)) {
               if ($null -eq $entry) {
                   continue
               }
-              $range = $null
               if ($entry -is [System.String]) {
-                  $name = $entry
+                  [PSCustomObject] @{ Name = $entry; Version = $null }
+                  continue
               }
-              else {
-                  $name = $entry.ModuleName
-                  if ($entry.RequiredVersion) {
-                      $range = '[{0}]' -f $entry.RequiredVersion
-                  }
-                  elseif ($entry.ModuleVersion -and $entry.MaximumVersion) {
-                      $range = '[{0},{1}]' -f $entry.ModuleVersion, $entry.MaximumVersion
-                  }
-                  elseif ($entry.ModuleVersion) {
-                      $range = '[{0},)' -f $entry.ModuleVersion
-                  }
-                  elseif ($entry.MaximumVersion) {
-                      $range = '(,{0}]' -f $entry.MaximumVersion
-                  }
+              $name = $entry['ModuleName']
+              if ($entry.ContainsKey('MaximumVersion')) {
+                  Exit-Publish -Message ('RequiredModules entry [{0}] declares MaximumVersion, which the harness does not resolve. Use RequiredVersion to pin, or remove it to float.' -f $name)
               }
+              $requiredVersion = if ($entry.ContainsKey('RequiredVersion')) { $entry['RequiredVersion'] } else { $null }
+              [PSCustomObject] @{ Name = $name; Version = $requiredVersion }
+          }
+          foreach ($dependency in @($dependencies)) {
               $installParams = @{
-                  Name            = $name
+                  Name            = $dependency.Name
                   Repository      = 'PSGallery'
                   TrustRepository = $true
                   Scope           = 'CurrentUser'
                   ErrorAction     = 'Stop'
               }
-              if ($range) {
-                  $installParams['Version'] = $range
+              if ($dependency.Version) {
+                  $installParams['Version'] = $dependency.Version
               }
               try {
                   Install-PSResource @installParams
               }
               catch {
-                  Exit-Publish -Message ('Could not install RequiredModules entry [{0}] {1}: {2}' -f $name, $range, $PSItem.Exception.Message)
+                  Exit-Publish -Message ('Could not install RequiredModules entry [{0}] {1}: {2}' -f $dependency.Name, $dependency.Version, $PSItem.Exception.Message)
               }
           }
 
