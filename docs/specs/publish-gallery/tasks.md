@@ -12,7 +12,7 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
 
 - [x] **B1. Workflow skeleton.** Add `.github/workflows/publish-gallery.yml` as in the design: `on.workflow_call` with the `environment` input and the required `PSGALLERY_API_KEY` secret, `permissions: {}`, the `PSRESOURCEGET_VERSION` pin, the `publish` job with its `if:`, `environment:`, `contents: read`, the install step, and a `Publish the module` step (`id: publish`) whose body so far only sets `$ErrorActionPreference` and exits 0. *(AC 1, 8, 13, 15, 16, 18)*
   - *Verify:* `ConvertFrom-Yaml` parses it; `Invoke-VerificationTest.ps1` still green (no existing case picks the file up).
-- [ ] **B2. Structure tests.** Add `Describe 'publish-gallery.yml'` to `tests/Workflows.Tests.ps1` with the design's structure cases. *(AC 20)*
+- [x] **B2. Structure tests.** Add `Describe 'publish-gallery.yml'` to `tests/Workflows.Tests.ps1` with the design's structure cases. *(AC 20)*
   - *Verify:* green; then, for each case, a scripted mutation of the YAML (restored in a `finally`, per AGENTS.md) turns that case red.
 - [ ] **B3. Suite scaffold.** Add `tests/PublishGallery.Tests.ps1`: body extraction by id, the stub prelude (`gh`, `Find-PSResource`, `Install-PSResource`, `Publish-PSResource`, each recording calls to `TestDrive:`), and the fixture builder (module, zip, variants). No guard cases yet; the end-to-end happy-path case arrives with B9. *(AC 19)*
   - *Verify:* the fixture builder produces `Fixture-v1.2.3.zip` whose expanded tree holds `Fixture/Fixture.psd1`; Pester discovers the file with no errors.
