@@ -53,7 +53,7 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
     | `-SkipDependenciesCheck` added (9) | never skips the dependency check |
 - [x] **B11. ADR-0009.** Committed as `Proposed`; B15 flips it to `Accepted` before merge. `docs/adr/0009-github-release-is-the-source-of-truth.md`, Nygard format, via the `adr` skill: the release is the source of truth for every published copy; the reversible publish runs before the irreversible one; negative consequences from the design's Well-Architected check (no re-publish after 30 days, long-lived key).
   - *Verify:* the five sections present; it links the spec and #98.
-- [ ] **B12. Docs.** `AGENTS.md` (layout row, "three" → "four" reusable workflows, the new suite in *Validating a change*), `README.md` (workflows list), `docs/consumer-guide.md` (caller job, secret as a repository or environment secret, the environment input, key scope "Push new or update packages" for one package, 365-day rotation, prerelease tags not published, immutable releases recommended). *(AC 23)*
+- [x] **B12. Docs.** `AGENTS.md` (layout row, "three" → "four" reusable workflows, the new suite in *Validating a change*), `README.md` (workflows list), `docs/consumer-guide.md` (caller job, secret as a repository or environment secret, the environment input, key scope "Push new or update packages" for one package, 365-day rotation, prerelease tags not published, immutable releases recommended). *(AC 23)*
   - *Verify:* every AC 23 item found in the guide by a read-through against the list; links resolve.
 - [ ] **B13. Full local run.** `pwsh -File tests/Invoke-VerificationTest.ps1` on macOS.
   - *Verify:* exits 0; the passed count rises by the number of cases added in B2–B9.

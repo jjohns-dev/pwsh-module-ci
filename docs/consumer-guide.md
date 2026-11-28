@@ -71,6 +71,7 @@ Each workflow checks this repo out at its own commit and moves it to the runner'
 | `artifact-name` | `release.yml` | `'Artifacts'` | Display name of the uploaded build artifact |
 | `dry-run` | `release.yml` | `false` | Skip only the publishing step |
 | `upload-sarif` | `pssa-sarif.yml` | `true` | Upload the findings to the Security tab; `false` reports them in the run instead, see [Private repos without Code Security](#private-repos-without-code-security) |
+| `environment` | `publish-gallery.yml` | `''` (none) | Deployment environment for the publish job, for example one with required reviewers; see [Publishing to the PowerShell Gallery](#publishing-to-the-powershell-gallery) |
 
 `artifact-name` must be valid on every event that runs it. `github.ref_name` is `<n>/merge` on a pull request, and artifact names cannot contain `/`, so a repo-specific name needs a PR fallback:
 
@@ -103,6 +104,64 @@ jobs:
 The caller must **still grant `security-events: write`**, even with `upload-sarif: false`. The `analyze` job requests it, a called workflow cannot exceed the token its caller grants, and `permissions:` cannot depend on an input, so omitting it fails the run at startup. Granting it does not enable code scanning. The job is still named `analyze`, so a required check keeps its name.
 
 Annotations and the summary treat analyzer messages and file names as data: `%`, line breaks, `:` and `,` are escaped, so a crafted file name or string in a scanned file cannot inject a workflow command.
+
+## Publishing to the PowerShell Gallery
+
+`publish-gallery.yml` publishes your module to the PowerShell Gallery from the zip on the tag's GitHub release: the same files that passed analysis and tests and that the release shows ([ADR-0009](adr/0009-github-release-is-the-source-of-truth.md)). It is opt-in: calling it is the opt-in, and a repo that doesn't call it sees no change. Add a second job to your release caller:
+
+```yaml
+# .github/workflows/release.yml
+jobs:
+  release:
+    uses: jjohns-dev/pwsh-module-ci/.github/workflows/release.yml@v2
+    # ... as above ...
+
+  publish:
+    needs: release
+    uses: jjohns-dev/pwsh-module-ci/.github/workflows/publish-gallery.yml@v2
+    permissions:
+      contents: read
+    secrets:
+      PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
+```
+
+Pass the key by name, never with `secrets: inherit`. On a pull request the job is skipped, not failed: it runs only on a `refs/tags/v*` ref. It checks out nothing and installs no build tools; it needs `contents: read` to read your release.
+
+### The API key
+
+- **Create one key per package** on the Gallery, scoped to that package's name, with the **Push new or update packages** permission.
+- **Store it as a repository secret** named `PSGALLERY_API_KEY`, or as an environment secret together with the `environment` input. Not as an organization secret: a `jjohns-dev` organization secret can't reach a repo owned by another account, such as joplin-mcp-pwsh.
+- **Rotate it.** Every Gallery key expires after at most 365 days, and the expiry can't be changed once set. The Gallery emails the account holder ten days before. When a key lapses, the next release's publish job fails at upload: regenerate the key, update the secret, and re-run the publish job.
+- **Optional review gate.** Pass `environment: <name>` to run the publish job in a deployment environment with required reviewers. Store the key in that environment and still pass it by name in `secrets:`.
+
+### What it checks
+
+Each check runs before the upload, because a Gallery version can be unlisted but never deleted. In order:
+
+| Condition | Result |
+| --------- | ------ |
+| The key is empty | Fails |
+| The tag has a prerelease suffix, e.g. `v1.2.0-beta1` | Skips with a notice; prereleases are not published |
+| The tag is not `v<major>.<minor>.<patch>` | Fails |
+| The tag has no GitHub release, e.g. after a dry run | Fails: the GitHub release always comes first |
+| Not exactly one `<Module>-v<version>.zip` on the release | Fails, listing the assets |
+| The release is immutable and the zip doesn't match its attestation (`gh release verify-asset`) | Fails |
+| The release is not immutable | A notice; the zip isn't verified |
+| `<Module>/<Module>.psd1` is missing from the zip | Fails |
+| The manifest's `ModuleVersion` doesn't equal the tag | Fails |
+| The manifest declares `PrivateData.PSData.Prerelease` | Fails |
+| The Gallery already has this version | Skips with a notice |
+| The Gallery lookup itself fails | Fails |
+| A `RequiredModules` entry can't be installed, or declares `MaximumVersion` | Fails |
+| `Publish-PSResource` rejects the package | Fails with its error |
+
+**Use immutable releases** (repository setting) if you can. Both kinds publish, but only an immutable release's assets are locked, and only then is the zip verified against the release's attestation.
+
+**`RequiredModules` must already be on the Gallery.** The job installs them exactly as the build did ([Dependencies](#dependencies)), because `Publish-PSResource` validates the manifest with `Test-ModuleManifest`, and it also checks that every dependency exists in the target repository.
+
+### Re-running
+
+Re-run only the publish job. If the upload succeeded and the job then failed, the re-run finds the version on the Gallery and skips with a notice. A run can be re-run for 30 days; after that, publishing a missed release means cutting a new patch release.
 
 ## Runner matrix
 
