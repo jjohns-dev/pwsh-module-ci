@@ -10,6 +10,8 @@ BeforeDiscovery {
     $badSettings = @(
         @{ Description = 'an unknown key'; Body = 'PesterExcludeTags = ''Network'''; Expected = '*Unknown key `[PesterExcludeTags`]*' }
         @{ Description = 'a non-boolean PesterStrictMode'; Body = 'PesterStrictMode = ''yes'''; Expected = '*PesterStrictMode*must be*' }
+        @{ Description = 'a non-boolean GalleryReadiness'; Body = 'GalleryReadiness = 1'; Expected = '*GalleryReadiness in*must be $true or $false*' }
+        @{ Description = 'an unknown key, naming GalleryReadiness among the allowed'; Body = 'GalleryReadyness = $true'; Expected = '*Unknown key `[GalleryReadyness`]*Allowed keys:*GalleryReadiness*' }
         @{ Description = 'a non-string exclude rule'; Body = 'PSScriptAnalyzerExcludeRules = 5'; Expected = '*PSScriptAnalyzerExcludeRules*must be*' }
         @{ Description = 'an empty exclude tag'; Body = 'PesterExcludeTag = '''''; Expected = '*PesterExcludeTag*must be*' }
     )
@@ -105,13 +107,19 @@ Describe -Name 'Get-HarnessSetting' -Fixture {
         $settings.PSScriptAnalyzerExcludeRules | Should -HaveCount 0
         $settings.PesterExcludeTag | Should -HaveCount 0
         $settings.PesterStrictMode | Should -BeFalse
+        $settings.GalleryReadiness | Should -BeFalse
     }
     It -Name 'applies every allowed key' -Test {
-        $body = 'PSScriptAnalyzerExcludeRules = ''RuleA'', ''RuleB''; PesterExcludeTag = ''Network''; PesterStrictMode = $true'
+        $body = 'PSScriptAnalyzerExcludeRules = ''RuleA'', ''RuleB''; PesterExcludeTag = ''Network''; PesterStrictMode = $true; GalleryReadiness = $true'
         $settings = Get-HarnessSetting -ProjectPath (Initialize-SettingFixture -Body $body)
         $settings.PSScriptAnalyzerExcludeRules | Should -Be @('RuleA', 'RuleB')
         $settings.PesterExcludeTag | Should -Be @('Network')
         $settings.PesterStrictMode | Should -BeTrue
+        $settings.GalleryReadiness | Should -BeTrue
+    }
+    It -Name 'keeps GalleryReadiness off when the file sets it to $false' -Test {
+        $settings = Get-HarnessSetting -ProjectPath (Initialize-SettingFixture -Body 'GalleryReadiness = $false')
+        $settings.GalleryReadiness | Should -BeFalse
     }
     It -Name 'rejects <Description>' -ForEach $badSettings -Test {
         $root = Initialize-SettingFixture -Body $Body
@@ -125,6 +133,7 @@ Describe -Name 'Get-HarnessSetting' -Fixture {
         $settings.PSScriptAnalyzerExcludeRules | Should -HaveCount 0
         $settings.PesterExcludeTag | Should -HaveCount 0
         $settings.PesterStrictMode | Should -BeFalse
+        $settings.GalleryReadiness | Should -BeFalse
     }
 }
 
@@ -388,9 +397,18 @@ Describe -Name 'Get-HarnessSharedContainer' -Fixture {
     It -Name 'stops when the folder holds no suites' -Test {
         { Get-HarnessSharedContainer -SharedTestPath $suiteRoot -ProjectPath '/p' -ModuleName 'M' } | Should -Throw -ExpectedMessage '*No shared suites*'
     }
-    It -Name 'defaults to the harness''s own four suites' -Test {
+    It -Name 'defaults to the harness''s own four suites, leaving the opt-in Gallery suite out' -Test {
         $containers = @(Get-HarnessSharedContainer -ProjectPath '/p' -ModuleName 'M')
         $containers.ForEach({ Split-Path -Path $_.Item -Leaf }) | Should -Be @('help.tests.ps1', 'manifest.tests.ps1', 'meta.tests.ps1', 'pathliterals.tests.ps1')
+    }
+    It -Name 'adds the Gallery suite, and only it, with -GalleryReadiness' -Test {
+        $containers = @(Get-HarnessSharedContainer -ProjectPath '/p' -ModuleName 'M' -GalleryReadiness)
+        $containers.ForEach({ Split-Path -Path $_.Item -Leaf }) | Should -Be @('gallery.tests.ps1', 'help.tests.ps1', 'manifest.tests.ps1', 'meta.tests.ps1', 'pathliterals.tests.ps1')
+        ($containers[0].Data.Keys | Sort-Object) | Should -Be @('ModuleName', 'ProjectPath')
+    }
+    It -Name 'leaves the Gallery suite out when -GalleryReadiness is passed as $false' -Test {
+        $containers = @(Get-HarnessSharedContainer -ProjectPath '/p' -ModuleName 'M' -GalleryReadiness:$false)
+        $containers.ForEach({ Split-Path -Path $_.Item -Leaf }) | Should -Not -Contain 'gallery.tests.ps1'
     }
 }
 

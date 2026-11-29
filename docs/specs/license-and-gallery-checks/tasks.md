@@ -10,13 +10,13 @@ Ships as `v2.5.0`: a minor under ADR-0002 (no call changes; the copyright check 
 
 ## B. Implement (this branch, `feat/license-and-gallery-checks`; spec and code in one PR)
 
-- [ ] **B1. `GalleryReadiness` setting.** Add a boolean `GalleryReadiness` key to `Get-HarnessSetting` (default `$false`), following `PesterStrictMode`'s case, and add it to the allowed-keys message.
+- [x] **B1. `GalleryReadiness` setting.** Add a boolean `GalleryReadiness` key to `Get-HarnessSetting` (default `$false`), following `PesterStrictMode`'s case, and add it to the allowed-keys message.
   - *Verify:* `Harness.Tests.ps1` cases: absent → `$false`; `$true` accepted; a non-boolean fails with its own message; the unknown-key message lists it.
-- [ ] **B2. Load the Gallery suite only when opted in.** `Get-HarnessSharedContainer` takes the setting and leaves out `gallery.tests.ps1` unless it is `$true`; every other suite is still loaded for every repo. The `Test` task passes `$HarnessSettings.GalleryReadiness`.
+- [x] **B2. Load the Gallery suite only when opted in.** `Get-HarnessSharedContainer` takes the setting and leaves out `gallery.tests.ps1` unless it is `$true`; every other suite is still loaded for every repo. The `Test` task passes `$HarnessSettings.GalleryReadiness`.
   - *Verify:* `Harness.Tests.ps1`: without the key, the containers are exactly today's four suites; with it, five; a `HarnessTasks.Tests.ps1` run with the key off reports no Gallery test at all (not skipped: absent), and with it on runs them.
-- [ ] **B3. `Build/SharedTests/gallery.tests.ps1`.** Two assertions on the source manifest's `PrivateData.PSData`: `Tags` present and non-empty; `LicenseUri` present. Same `param (ProjectPath, ModuleName)` shape as the manifest suite.
+- [x] **B3. `Build/SharedTests/gallery.tests.ps1`.** Two assertions on the source manifest's `PrivateData.PSData`: `Tags` present and non-empty; `LicenseUri` present. Same `param (ProjectPath, ModuleName)` shape as the manifest suite.
   - *Verify:* `SharedTests.Tests.ps1` runs it lenient and strict against fixtures that each fail an exact set: no `Tags`; empty `Tags`; no `LicenseUri`; both present (fails nothing). Its "fails every one of its tests in at least one case" check passes.
-- [ ] **B4. Copyright assertions in `manifest.tests.ps1`** (every repo), per #105's rule:
+- [x] **B4. Copyright assertions in `manifest.tests.ps1`** (every repo), per #105's rule:
   - no `LICENSE` at the project root → fail, "No LICENSE file at the repo root.";
   - `LICENSE` not starting with `MIT License` → skip, with the reason in the result;
   - MIT: `Copyright` must not contain "All rights reserved", and its holder (the text after the year) must equal the holder on the LICENSE's `Copyright (c) <years> <holder>` line. The year is not compared.

@@ -15,6 +15,22 @@ BeforeAll {
     $publicFiles = @(Get-ChildItem -LiteralPath (Join-Path -Path $ProjectPath -ChildPath 'Public') -Filter '*.ps1' -File)
     # JOINED SO AN EMPTY SIDE CANNOT PASS VACUOUSLY
     $publicNames = (@($publicFiles.ForEach({ $_.BaseName })) | Sort-Object) -join ','
+
+    # COPYRIGHT VS LICENSE (#105). THE HOLDER IS THE TEXT AFTER "(c)" AND THE YEAR OR YEARS, UP TO THE FIRST SENTENCE END;
+    # THE YEAR IS NOT COMPARED, SINCE A MANIFEST'S 2018-2026 LEGITIMATELY OUTRUNS A LICENSE'S FIRST YEAR.
+    function Get-CopyrightHolder ([System.String] $Text) {
+        $holder = ([System.String] $Text).Trim() -replace '^(copyright\s*)?(\(c\)|\u00A9)?\s*', ''
+        $holder = $holder -replace '^\d{4}(\s*[-\u2013,]\s*\d{4})*\s*', ''
+        (($holder -split '\.\s', 2)[0]).TrimEnd('.').Trim()
+    }
+    $copyright = [System.String] $declared['Copyright']
+    $licensePath = Join-Path -Path $ProjectPath -ChildPath 'LICENSE'
+    $hasLicense = Test-Path -LiteralPath $licensePath -PathType 'Leaf'
+    $licenseText = if ($hasLicense) { [System.String] (Get-Content -LiteralPath $licensePath -Raw) } else { '' }
+    $isMit = $licenseText.TrimStart().StartsWith('MIT License')
+    $licenseLine = @(($licenseText -split '\r?\n').Where({ $_ -match '^\s*Copyright\s' }))
+    $licenseHolder = if ($licenseLine.Count -gt 0) { Get-CopyrightHolder -Text $licenseLine[0] } else { '' }
+    $skipReason = if (-not $hasLicense) { 'there is no LICENSE file; see the LICENSE test' } else { 'the LICENSE is not MIT, and both copyright rules assume MIT' }
 }
 
 Describe -Name 'Shared: module manifest' -Fixture {
@@ -57,6 +73,25 @@ Describe -Name 'Shared: module manifest' -Fixture {
         $running = [System.Version]::new($PSVersionTable.PSVersion.Major, $PSVersionTable.PSVersion.Minor, $PSVersionTable.PSVersion.Patch)
         $isValid = $isVersion -and (($parsed.Major -eq 5 -and $parsed.Minor -eq 1) -or ($parsed -ge [System.Version] '7.0' -and $parsed -le $running))
         $isValid | Should -BeTrue -Because ('PowerShellVersion [{0}] must be 5.1, or 7.0 to {1}' -f $declaredVersion, $running)
+    }
+    It -Name 'ships a LICENSE file at the repo root' -Test {
+        $hasLicense | Should -BeTrue -Because 'No LICENSE file at the repo root. A public module without a license grants no rights to use it'
+    }
+    It -Name 'does not say All rights reserved in Copyright under an MIT LICENSE' -Test {
+        if (-not $isMit) {
+            Set-ItResult -Skipped -Because $skipReason
+            return
+        }
+        $copyright | Should -Not -Match 'all rights reserved' -Because ('Copyright [{0}] contradicts the MIT LICENSE. Use: (c) <year or years> <holder>. Licensed under the MIT License.' -f $copyright)
+    }
+    It -Name 'names the LICENSE copyright holder in Copyright' -Test {
+        if (-not $isMit) {
+            Set-ItResult -Skipped -Because $skipReason
+            return
+        }
+        $licenseHolder | Should -Not -BeNullOrEmpty -Because 'the MIT LICENSE has no "Copyright (c) <years> <holder>" line to compare with'
+        $manifestHolder = Get-CopyrightHolder -Text $copyright
+        $manifestHolder | Should -BeExactly $licenseHolder -Because ('the manifest Copyright names "{0}" but the LICENSE names "{1}"; make the manifest or the LICENSE match' -f $manifestHolder, $licenseHolder)
     }
     It -Name 'exports every Public/ function once the staged module is imported' -Test {
         # A Public/ FILE WHOSE FUNCTION IS MISNAMED IMPORTS CLEANLY AND EXPORTS NOTHING; ONLY A REAL IMPORT SHOWS IT

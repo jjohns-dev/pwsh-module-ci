@@ -14,4 +14,9 @@
     # Run this module's tests under Set-StrictMode -Version Latest. Boolean; default $false.
     # Used by PS.DCU. Confirm your tests pass under strict mode before turning it on.
     # PesterStrictMode = $true
+
+    # Run the shared Gallery-readiness suite (Tags, LicenseUri). Boolean; default $false.
+    # Set it in a module that publishes with publish-gallery.yml, once it runs v2.5.0 or later:
+    # an older harness stops the build on this key. Without it the suite is not loaded at all.
+    # GalleryReadiness = $true
 }
