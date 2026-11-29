@@ -4,7 +4,7 @@ Reusable GitHub Actions workflows and the shared build harness for [johnsarie27]
 
 From `v2`, every consumer's build runs from the harness in [`Build/`](Build): staging, PSScriptAnalyzer, Pester and packaging, with the build tools pinned once here. From `v2.1.0` the harness also runs shared manifest, encoding and path-literal tests against every module. Each consumer keeps only its caller workflows, an identical `Build/build.ps1` shim for local runs, and an optional `Build/harness.psd1` for the few settings that genuinely differ. The workflows also centralize the third-party action pins (`actions/checkout`, `actions/upload-artifact`, `dorny/test-reporter`, `github/codeql-action`, `softprops/action-gh-release`), so a version bump happens once here instead of once per consumer repo.
 
-**Using these workflows:** see the [consumer guide](docs/consumer-guide.md) — callers, inputs, the runner matrix, result verification and the `min-tests` floor, the harness's expectations of your repo, `harness.psd1`, dependencies, local runs, and migrating from `v1`.
+**Using these workflows:** see the [consumer guide](docs/consumer-guide.md) — callers, inputs, the runner matrix, result verification and the `min-tests` floor, publishing to the PowerShell Gallery, the harness's expectations of your repo, `harness.psd1`, dependencies, local runs, and migrating from `v1`.
 
 ## Workflows
 
@@ -13,6 +13,7 @@ From `v2`, every consumer's build runs from the harness in [`Build/`](Build): st
 | `ci.yml` | Stage, analyze, and test the module across a runner matrix | `pull_request`, `push` to `main` |
 | `release.yml` | Build the module artifact and cut a GitHub release; on a pull request, a dry run that skips publishing | `push` of a `v*.*.*` tag, `pull_request` |
 | `pssa-sarif.yml` | PSScriptAnalyzer findings uploaded to the Security tab; `upload-sarif: false` reports them in the run instead, for private repos without Code Security | `pull_request`, `push` to `main` |
+| `publish-gallery.yml` | Opt-in: publish the module to the PowerShell Gallery from the zip on the tag's GitHub release, after `release.yml` | A second job in the release caller, `needs: release`; skipped on `pull_request` |
 
 ## Versioning
 

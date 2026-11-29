@@ -187,3 +187,63 @@ Describe -Name 'pssa-sarif.yml' -Fixture {
         $run | Should -Not -Match '1\.2\d\.\d'
     }
 }
+
+Describe -Name 'publish-gallery.yml' -Fixture {
+    BeforeAll {
+        $document = ConvertFrom-Yaml -Yaml (Get-Content -Path (Join-Path -Path $workflowRoot -ChildPath 'publish-gallery.yml') -Raw)
+        $job = $document['jobs']['publish']
+        $steps = @($job['steps'])
+        $publishStep = @($steps.Where({ $_['id'] -eq 'publish' }))[0]
+    }
+    It -Name 'is callable only as a reusable workflow' -Test {
+        @($document['on'].Keys) | Should -Be @('workflow_call')
+    }
+    It -Name 'declares exactly one secret, the API key, by name and required' -Test {
+        $secrets = $document['on']['workflow_call']['secrets']
+        @($secrets.Keys) | Should -Be @('PSGALLERY_API_KEY')
+        $secrets['PSGALLERY_API_KEY']['required'] | Should -BeTrue
+    }
+    It -Name 'takes only an optional environment input, defaulting to none' -Test {
+        $inputs = $document['on']['workflow_call']['inputs']
+        @($inputs.Keys) | Should -Be @('environment')
+        $inputs['environment']['type'] | Should -BeExactly 'string'
+        $inputs['environment']['required'] | Should -BeFalse
+        $inputs['environment']['default'] | Should -BeExactly ''
+        $job['environment'] | Should -BeExactly '${{ inputs.environment }}'
+    }
+    It -Name 'skips the job, rather than failing a step, on any ref that is not a v* tag' -Test {
+        $job['if'] | Should -BeExactly "startsWith(github.ref, 'refs/tags/v')"
+    }
+    It -Name 'grants nothing at workflow level and only contents: read to the job' -Test {
+        $document['permissions'].Keys | Should -HaveCount 0
+        $job['permissions'].Keys | Should -HaveCount 1
+        $job['permissions']['contents'] | Should -BeExactly 'read'
+    }
+    It -Name 'uses no actions, so it checks out neither the consumer nor the harness and has nothing to pin' -Test {
+        @($steps.Where({ $_.ContainsKey('uses') })) | Should -HaveCount 0
+    }
+    It -Name 'hands the API key to the publish step only' -Test {
+        $publishStep['env']['PSGALLERY_API_KEY'] | Should -BeExactly '${{ secrets.PSGALLERY_API_KEY }}'
+        $others = @($steps.Where({ $_['id'] -ne 'publish' }))
+        foreach ($step in $others) {
+            ($step | ConvertTo-Json -Depth 10) | Should -Not -Match 'PSGALLERY_API_KEY'
+        }
+        "$($job['env'])$($document['env'] | ConvertTo-Json -Depth 5)" | Should -Not -Match 'PSGALLERY_API_KEY'
+    }
+    It -Name 'pins PSResourceGet to a three-part version and installs exactly that' -Test {
+        $document['env']['PSRESOURCEGET_VERSION'] | Should -Match '^\d+\.\d+\.\d+$'
+        $install = @($steps.Where({ $_['name'] -eq 'Install PSResourceGet' }))[0]
+        $install['run'] | Should -Match 'Microsoft\.PowerShell\.PSResourceGet'
+        $install['run'] | Should -Match '\$env:PSRESOURCEGET_VERSION'
+    }
+    It -Name 'names every step and runs each under pwsh with ErrorActionPreference Stop' -Test {
+        foreach ($step in $steps) {
+            $step['name'] | Should -Not -BeNullOrEmpty
+            $step['shell'] | Should -BeExactly 'pwsh'
+            $step['run'] | Should -Match '^\$ErrorActionPreference = ''Stop'''
+        }
+    }
+    It -Name 'bounds the job with a timeout' -Test {
+        $job['timeout-minutes'] | Should -BeGreaterThan 0
+    }
+}
