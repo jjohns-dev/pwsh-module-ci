@@ -73,16 +73,18 @@ No pins: `v2` already points at `v2.5.0`, so each run below exercises exactly wh
 - [x] **E1.** Tick these tasks, mark this spec complete, close #105 with links to the PR, D's runs and PRs and PS.YNAB's release, and list the repos still red and what each needs (manifest line; LICENSE holder for PS.Log, PS.SSL, AWSAutomation). Note in #106 that PS.GitHub's adoption also sets `GalleryReadiness`. **[approval]**
   - *Verify:* #105 closed; every box here checked.
 
-## Still to fix (2026-11-29)
+## Fixed after the rollout (2026-11-29)
 
-Each of these fails the copyright test from its next CI run and is fixed in its own next PR, by decision.
+Each repo that failed the copyright check was fixed in its own PR, green with the three copyright tests executed and passing:
 
-| Repo | Needs |
-| ---- | ----- |
-| PS.Log | the manifest line, replacing `just9539`; LICENSE holder `Justin` → `Justin Johns` |
-| PS.GitHub | the manifest line |
-| PS.SSL | the manifest line; LICENSE holder `Justin` → `Justin Johns` |
-| AWSAutomation | the manifest line; LICENSE holder `Justin` → `Justin Johns` |
-| joplin-mcp-pwsh | the manifest line |
+| Repo | PR | Change |
+| ---- | -- | ------ |
+| PS.GHOps | [PS.GHOps#27](https://github.com/jjohns-dev/PS.GHOps/pull/27) | manifest line (D2) |
+| PS.YNAB | [PS.YNAB#38](https://github.com/jjohns-dev/PS.YNAB/pull/38) | manifest line, with the Gallery opt-in and 0.3.2 (D3) |
+| AWSAutomation | [AWSAutomation#111](https://github.com/jjohns-dev/AWSAutomation/pull/111) | manifest line; LICENSE holder `Justin` → `Justin Johns` |
+| PS.GitHub | [PS.GitHub#44](https://github.com/jjohns-dev/PS.GitHub/pull/44) | manifest line |
+| PS.Log | [PS.Log#66](https://github.com/jjohns-dev/PS.Log/pull/66) | manifest line, replacing `just9539`; LICENSE holder |
+| PS.SSL | [PS.SSL#84](https://github.com/jjohns-dev/PS.SSL/pull/84) | manifest line; LICENSE holder |
+| joplin-mcp-pwsh | [joplin-mcp-pwsh#33](https://github.com/johnsarie27/joplin-mcp-pwsh/pull/33) | manifest line; its LICENSE holder already matched |
 
-The manifest line is `(c) <year or years> Justin Johns. Licensed under the MIT License.` SecurityTools, ArcGISEnterprise, PS.GHOps and PS.YNAB already pass.
+SecurityTools and ArcGISEnterprise needed no change. Every consumer's manifest now reads `(c) <its years> Justin Johns. Licensed under the MIT License.` (ArcGISEnterprise: `Justin Johns and contributors`).
