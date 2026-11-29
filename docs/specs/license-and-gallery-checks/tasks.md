@@ -22,12 +22,31 @@ Ships as `v2.5.0`: a minor under ADR-0002 (no call changes; the copyright check 
   - MIT: `Copyright` must not contain "All rights reserved", and its holder (the text after the year) must equal the holder on the LICENSE's `Copyright (c) <years> <holder>` line. The year is not compared.
   - Every failure message names the fix, because a repo meets it in an unrelated PR: rule 1 quotes the recommended wording; rule 2 prints both holders and says to make the manifest or the LICENSE match.
   - *Verify:* `SharedTests.Tests.ps1` fixtures, lenient and strict: no LICENSE (fails); non-MIT (skipped, fails nothing); "All rights reserved" (fails rule 1); holder `Justin` vs `Justin Johns` (fails rule 2); year range `2018-2026` vs `2021` with the same holder (fails nothing); `Justin Johns and contributors` on both sides (fails nothing); the recommended wording (fails nothing). Every existing fixture gains a matching `LICENSE`, so no current case changes its expected failures.
-- [ ] **B5. Mutation pass.** For each new guard (B1's type check, B2's exclusion, each B3 assertion, each B4 rule and the no-LICENSE and non-MIT branches), a scripted mutation restored in a `finally` turns only its own cases red.
+- [x] **B5. Mutation pass.** For each new guard (B1's type check, B2's exclusion, each B3 assertion, each B4 rule and the no-LICENSE and non-MIT branches), a scripted mutation restored in a `finally` turns only its own cases red.
   - *Verify:* a table of mutation → cases that went red, recorded here.
-- [ ] **B6. Docs.** Consumer guide: the `GalleryReadiness` row in the `harness.psd1` table; the Gallery section (set the key in the same PR as the `publish` job, and only once the repo runs a release that knows it — an older harness fails on the unknown key; re-derive `min-tests`); *Shared tests* lists the copyright rule, the recommended wording `(c) <year or years> <holder>. Licensed under the MIT License.`, and the LICENSE requirements. AGENTS.md: the shared-suite description and `SharedTests.Tests.ps1` coverage. README: the shared-checks sentence.
+  - *Result, 2026-11-29:* every mutation is caught, the files restored byte-for-byte after each. Cases are in both lenient and strict mode unless noted.
+
+    | Mutation | Cases that went red |
+    | -------- | ------------------- |
+    | `GalleryReadiness` type check removed (B1) | rejects a non-boolean `GalleryReadiness`; the same for `PesterStrictMode`, which shares the check |
+    | opt-in exclusion removed (B2) | the default-suites and `$false` container cases, and every `Test` task count, since the extra suite then runs everywhere |
+    | `Test` task drops the setting (B2) | the Gallery suite runs with the key; a Gallery defect fails once opted in |
+    | `Tags` assertion removed (B3) | no, empty and whitespace-only `Tags`; no `PrivateData`; every-test-fails-somewhere |
+    | `LicenseUri` assertion removed (B3) | no `LicenseUri`; no `PrivateData`; every-test-fails-somewhere |
+    | LICENSE-exists assertion removed (B4) | no LICENSE file; every-test-fails-somewhere |
+    | rule 1 removed (B4) | All rights reserved under MIT; both rules broken; every-test-fails-somewhere |
+    | rule 2 removed (B4) | no Copyright; a holder that differs; both rules broken |
+    | non-MIT skip removed (B4) | no LICENSE file; a non-MIT LICENSE |
+    | MIT detection loosened (B4) | a non-MIT LICENSE |
+    | year compared (B4) | 40 cases: every default fixture pairs `(c) fixture` with a dated LICENSE line, as most repos do |
+    | no-copyright-line guard removed (B4) | an MIT LICENSE with no copyright line, once that case asserted the guard's message; at first nothing went red, because the holder comparison still failed on the empty holder, only with a misleading message |
+
+    A first pass reported nothing red for B3 and B4 because a `Filter.FullName` cannot match `SharedTests.Tests.ps1`'s templated block names (`<Suite> (<Mode>)`), so every test ran and none was evaluated against its mutant; the table above is from unfiltered runs.
+- [x] **B6. Docs.** Consumer guide: the `GalleryReadiness` row in the `harness.psd1` table; the Gallery section (set the key in the same PR as the `publish` job, and only once the repo runs a release that knows it — an older harness fails on the unknown key; re-derive `min-tests`); *Shared tests* lists the copyright rule, the recommended wording `(c) <year or years> <holder>. Licensed under the MIT License.`, and the LICENSE requirements. AGENTS.md: the shared-suite description and `SharedTests.Tests.ps1` coverage. README: the shared-checks sentence.
   - *Verify:* each item in this task found by a read-through; links resolve.
-- [ ] **B7. Full local run.** `pwsh -File tests/Invoke-VerificationTest.ps1`.
+- [x] **B7. Full local run.** `pwsh -File tests/Invoke-VerificationTest.ps1`.
   - *Verify:* exits 0; the count is 347 plus the cases added in B1–B4.
+  - *Result, 2026-11-29:* exit 0, 389 passed (347 plus 42).
 - [ ] **B8. PR and merge.** Push, open the PR with the ADR-0002 classification against the nine consumers, wait for green, merge. **[approval]**
   - *Verify:* `actionlint` and `verify Pester result step` green on ubuntu and windows; `templates/Build/build.ps1` unchanged (the shim is fleet-identical).
 
