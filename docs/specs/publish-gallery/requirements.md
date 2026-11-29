@@ -2,7 +2,7 @@
 
 - **Tracking:** [#98](https://github.com/jjohns-dev/pwsh-module-ci/issues/98)
 - **Decision record:** the [design direction](https://github.com/jjohns-dev/pwsh-module-ci/issues/98#issuecomment-7123031066), as amended by the [2026-11-26 review](https://github.com/jjohns-dev/pwsh-module-ci/issues/98#issuecomment-7201585426) and the [addendum](https://github.com/jjohns-dev/pwsh-module-ci/issues/98#issuecomment-7201681467). The review wins where it conflicts with the direction; this spec wins where it departs from both (see *Decisions*).
-- **Status:** Approved — 2026-11-28; AC 4 and AC 21 amended 2026-11-28 (see *Decisions*)
+- **Status:** Complete — 2026-11-29; approved 2026-11-28; AC 4 and AC 21 amended 2026-11-28 (see *Decisions*)
 
 ## Problem
 

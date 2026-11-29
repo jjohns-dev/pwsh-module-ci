@@ -2,7 +2,7 @@
 
 - **Tracking:** [#98](https://github.com/jjohns-dev/pwsh-module-ci/issues/98)
 - **Requirements:** [requirements.md](requirements.md) · **Design:** [design.md](design.md) (both approved 2026-11-28)
-- **Status:** Approved — 2026-11-28 (single branch, see B)
+- **Status:** Complete — 2026-11-29 (approved 2026-11-28, single branch, see B)
 
 Tasks run in order. Each one leaves the branch green: the suite passes after every task in part B. Part A (a separate spec PR) was dropped on approval. Anything that writes outside this clone (push, PR, merge, tag, release, a consumer PR, a ruleset, a secret, the Gallery) is marked **[approval]** and waits for an explicit go-ahead at that point, per the org-write rule.
 
@@ -85,13 +85,13 @@ If D2–D4 fail before the upload: fix on a new branch, cut `v2.4.1`, repoint PS
 
 ## E. Roll out
 
-- [ ] **E1. Move `v2` to `v2.4.0`.** Only after D4. **[approval]** (admin-only tag)
+- [x] **E1. Move `v2` to `v2.4.0`.** Only after D4. **[approval]** (admin-only tag) *Done 2026-11-29:* `refs/tags/v2^{}` is `4294b11`; tag object `69c1664` (was `3ed112a`, on `v2.3.0`).
   - *Verify:* `git ls-remote origin 'refs/tags/v2^{}'` shows the `v2.4.0` commit.
-- [ ] **E2. Repoint PS.YNAB to `@v2`** for both jobs. **[approval]**
+- [x] **E2. Repoint PS.YNAB to `@v2`** for both jobs. **[approval]** [PS.YNAB#37](https://github.com/jjohns-dev/PS.YNAB/pull/37); its run resolved both workflows through `v2` at `69c1664`, `publish` skipped.
   - *Verify:* its PR run green, with `publish` skipped.
-- [ ] **E3. Close out #98.** Retitle the issue and update its body to match the spec (it still describes a step in `release.yml`), tick the acceptance criteria, link the spec, ADR-0009 and the proof run, then close it. **[approval]**
+- [x] **E3. Close out #98.** Retitle the issue and update its body to match the spec (it still describes a step in `release.yml`), tick the acceptance criteria, link the spec, ADR-0009 and the proof run, then close it. **[approval]**
   - *Verify:* the issue is closed with every box checked.
-- [ ] **E4. Follow-ups.** Open, or confirm already open, the Gallery-readiness issue (harness checks) and a PS.GitHub adoption issue. **[approval]**
+- [x] **E4. Follow-ups.** [#105](https://github.com/jjohns-dev/pwsh-module-ci/issues/105) (harness Gallery-readiness checks), [#106](https://github.com/jjohns-dev/pwsh-module-ci/issues/106) (PS.GitHub adoption). Open, or confirm already open, the Gallery-readiness issue (harness checks) and a PS.GitHub adoption issue. **[approval]**
   - *Verify:* both issue links recorded here.
 
 ## Proof, 2026-11-29
