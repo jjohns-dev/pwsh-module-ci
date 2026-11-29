@@ -6,7 +6,7 @@
 
 Ships as `v2.5.0`: a minor under ADR-0002 (no call changes; the copyright check turns not-broken repos red, which is not breaking). Tasks run in order and leave the branch green. Anything that writes outside this clone is marked **[approval]**.
 
-**Rollout, decided 2026-11-29.** `v2` moves as soon as `v2.5.0` is cut, and there are no cleanup PRs: each consumer that fails the copyright check is red until its own next PR carries the fix. A wrong check is fixed forward with `v2.5.1`. This departs, at the maintainer's direction, from AGENTS.md's rule to pin consumers to the immutable `vX.Y.Z` before moving the major tag. Consequences accepted: a red repo's next PR of any kind (a Dependabot bump included) cannot merge until it includes the fix, and neither can a release, since `release.yml` runs the same tests. So the failure messages must say exactly what to change.
+**Rollout, decided 2026-11-29.** `v2` moves as soon as `v2.5.0` is cut, and D then proves the release on SecurityTools (green), PS.GHOps (red, then fixed) and PS.YNAB (opt-in, then fixed and released) through `@v2` itself. There are no other cleanup PRs: each other consumer that fails the copyright check is red until its own next PR carries the fix. A wrong check is fixed forward with `v2.5.1`. This departs, at the maintainer's direction, from AGENTS.md's rule to pin consumers to the immutable `vX.Y.Z` before moving the major tag. Consequences accepted: a red repo's next PR of any kind (a Dependabot bump included) cannot merge until it includes the fix, and neither can a release, since `release.yml` runs the same tests. So the failure messages must say exactly what to change.
 
 ## B. Implement (this branch, `feat/license-and-gallery-checks`; spec and code in one PR)
 
@@ -35,22 +35,21 @@ Ships as `v2.5.0`: a minor under ADR-0002 (no call changes; the copyright check 
 
 - [ ] **C1.** Cut annotated `v2.5.0` on the merge commit and its GitHub release, notes from `v2.4.0`. **[approval]**
   - *Verify:* `v2.5.0^{commit}` is the merge commit; the release is immutable.
-- [ ] **C2. Move `v2` to `v2.5.0`.** Straight after C1. **[approval]** (admin-only tag)
+- [ ] **C2. Move `v2` to `v2.5.0`.** Straight after C1, before D, so D runs on what the fleet runs. **[approval]** (admin-only tag)
   - *Verify:* `refs/tags/v2^{}` is the `v2.5.0` commit.
 
-## D. Confirm both directions on the fleet
+## D. Prove on three repos through the moved `v2`, then fix them
 
-- [ ] **D1. Green.** Rerun the latest `ci` run on `main` in SecurityTools and in ArcGISEnterprise, which already match their LICENSE. **[approval]** (reruns)
-  - *Verify:* both green through `v2`; the copyright test executed and passed, not skipped, in the JUnit result.
-- [ ] **D2. Red.** Rerun the latest `ci` run on `main` in PS.GHOps (`All rights reserved`, holder matching) and PS.Log (both rules). **[approval]** (reruns)
-  - *Verify:* `validate` red, failing exactly the copyright test(s) and nothing else, with messages that name the fix. If any of D1 or D2 is wrong, fix forward with `v2.5.1`.
+No pins: `v2` already points at `v2.5.0`, so each run below exercises exactly what the fleet now runs. A problem found here is fixed forward with `v2.5.1` (cut, move `v2`, redo the step).
 
-## E. PS.YNAB, its own next PR
+- [ ] **D1. SecurityTools, green.** Rerun its latest `ci` run on `main`; no change needed, since its manifest already matches its LICENSE. **[approval]** (rerun)
+  - *Verify:* green on every leg; the copyright test executed and passed, not skipped, in the JUnit result; no Gallery test appears (no key).
+- [ ] **D2. PS.GHOps, red, then fixed.** Rerun its latest `ci` run on `main`, then open its fix PR with the manifest `Copyright` line and merge it. **[approval]** (rerun, PR, merge)
+  - *Verify:* the rerun is red, failing exactly the copyright test, with a message that quotes the recommended wording; the PR run is green.
+- [ ] **D3. PS.YNAB, opt-in proven, then fixed and released.** One PR. First push: `Build/harness.psd1` with `GalleryReadiness = $true` and nothing else. Second push: the manifest `Copyright` fix, the `min-tests` floor re-derived from that run's executed count per its AGENTS.md, and `ModuleVersion` 0.3.2. Merge, then push the signed `v0.3.2` tag. **[approval]** (PR, merge, tag)
+  - *Verify:* the first push runs the Gallery suite's two tests (passing) and fails only the copyright test; the second push is green; `publish` uploads 0.3.2 through `publish-gallery.yml@v2`, the first unpinned publish, and the Gallery shows the corrected Copyright.
 
-- [ ] **E1. Opt in and release `v0.3.2`.** One PR: the manifest `Copyright` fix, `Build/harness.psd1` with `GalleryReadiness = $true`, the `min-tests` floor re-derived from that run's executed count per its AGENTS.md, and `ModuleVersion` 0.3.2. Merge, then push the signed `v0.3.2` tag. **[approval]** (PR, then tag)
-  - *Verify:* the PR run executes the Gallery suite and the copyright test, and is green; `publish` uploads 0.3.2 through `publish-gallery.yml@v2`, the first unpinned publish; the Gallery shows the corrected Copyright for 0.3.2.
+## E. Close out
 
-## F. Close out
-
-- [ ] **F1.** Tick these tasks, mark this spec complete, close #105 with links to the PR, the reruns and PS.YNAB's release, and list the repos still red and what each needs (manifest line; LICENSE holder for PS.Log, PS.SSL, AWSAutomation). Note in #106 that PS.GitHub's adoption also sets `GalleryReadiness`. **[approval]**
+- [ ] **E1.** Tick these tasks, mark this spec complete, close #105 with links to the PR, D's runs and PRs and PS.YNAB's release, and list the repos still red and what each needs (manifest line; LICENSE holder for PS.Log, PS.SSL, AWSAutomation). Note in #106 that PS.GitHub's adoption also sets `GalleryReadiness`. **[approval]**
   - *Verify:* #105 closed; every box here checked.
