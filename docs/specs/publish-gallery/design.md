@@ -201,6 +201,8 @@ No `artifact-name`, no `dry-run`: the release asset is the source and its existe
 
 ## Risks / tradeoffs
 
+*Outcome, 2026-11-29:* the first three risks below were confirmed safe by PS.YNAB's `v0.3.1` release; see *Proof* in [tasks.md](tasks.md). `RequiredModules` and a caller-supplied environment were not exercised.
+
 - **`environment: ''` when no environment is given.** Unverified that an empty string means "no environment" rather than an error or an environment named `""`. PS.YNAB's proof release passes none, so AC 21 covers the empty case. A caller that does pass an environment is covered only by the docs quoted in the requirements. If the empty case misbehaves, the fallback is a conditional expression for `environment:`, decided while implementing.
 - **`gh release verify-asset` under `contents: read`.** It worked locally with my full-scope token. Whether the job's `GITHUB_TOKEN` with only `contents: read` can read the attestation is unverified; AC 21(b) proves it. If it can't, the job adds `attestations: read`, which the design can only confirm on a real run.
 - **The runner's `gh` version.** `verify-asset` exists in gh 2.106.0 (local). The `ubuntu-latest` image's gh version is unverified; an older gh without the subcommand would fail step 5 on immutable releases. AC 21 covers it.

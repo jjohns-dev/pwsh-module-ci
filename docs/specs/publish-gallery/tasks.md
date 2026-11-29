@@ -65,20 +65,20 @@ All work, the spec included, lands in one PR from the branch `docs/spec-publish-
 
 ## C. Release `v2.4.0` (tag only; `v2` does not move yet)
 
-- [ ] **C1.** Cut the annotated `v2.4.0` on the merge commit, and a GitHub release with notes from the PRs since `v2.3.0`. **[approval]**
+- [x] **C1.** Cut the annotated `v2.4.0` on the merge commit, and a GitHub release with notes from the PRs since `v2.3.0`. **[approval]** *Done 2026-11-29:* `v2.4.0^{commit}` is `4294b11`; [release](https://github.com/jjohns-dev/pwsh-module-ci/releases/tag/v2.4.0) immutable and Latest; `v2` unchanged at `cd626d1`.
   - *Verify:* `git rev-parse 'v2.4.0^{commit}'` is the merge commit; the release exists and is immutable; `v2` still resolves to its previous commit.
 
 ## D. Prove it on PS.YNAB `v0.3.1` (AC 21)
 
-- [ ] **D1. Key and secret (you).** Create a Gallery API key scoped to `PS.YNAB` with "Push new or update packages" and an expiry you choose; store it as the repository secret `PSGALLERY_API_KEY` in `jjohns-dev/PS.YNAB`. I never see the key.
+- [x] **D1. Key and secret (you).** Create a Gallery API key scoped to `PS.YNAB` with "Push new or update packages" and an expiry you choose; store it as the repository secret `PSGALLERY_API_KEY` in `jjohns-dev/PS.YNAB`. I never see the key.
   - *Verify:* `gh secret list -R jjohns-dev/PS.YNAB` lists `PSGALLERY_API_KEY` (name only).
-- [ ] **D2. Caller PR.** In PS.YNAB, add the `publish` job pinned to `publish-gallery.yml@v2.4.0`, and pin the `release` job to `release.yml@v2.4.0` for the same run. **[approval]**
+- [x] **D2. Caller PR.** [PS.YNAB#35](https://github.com/jjohns-dev/PS.YNAB/pull/35). In PS.YNAB, add the `publish` job pinned to `publish-gallery.yml@v2.4.0`, and pin the `release` job to `release.yml@v2.4.0` for the same run. **[approval]**
   - *Verify (AC 21d):* on the PR run, `release` runs as a dry run and `publish / publish` shows **skipped**, not failed.
-- [ ] **D3. Merge it, then release `v0.3.1`.** Bump `ModuleVersion` to `0.3.1` by PS.YNAB's own process and push the `v0.3.1` tag. **[approval]**
+- [x] **D3. Merge it, then release `v0.3.1`.** Bump in [PS.YNAB#36](https://github.com/jjohns-dev/PS.YNAB/pull/36); signed tag `v0.3.1` on `e4a49c8`. Bump `ModuleVersion` to `0.3.1` by PS.YNAB's own process and push the `v0.3.1` tag. **[approval]**
   - *Verify (AC 21a–c):* the `publish` job succeeds; its log shows the tag read as `v0.3.1`, `verify-asset` succeeding, and the upload; `Find-PSResource PS.YNAB -Version 0.3.1 -Repository PSGallery` returns it (allowing for index lag).
-- [ ] **D4. Rerun only the publish job.** **[approval]**
+- [x] **D4. Rerun only the publish job.** **[approval]**
   - *Verify (AC 21e):* the rerun succeeds with the `already published` notice and no upload attempt.
-- [ ] **D5. Record the result** in this spec (*Proof* section) and resolve the design's open risks: `environment: ''`, `verify-asset` under `contents: read`, the runner's `gh` version.
+- [x] **D5. Record the result** in this spec (*Proof* section) and resolve the design's open risks: `environment: ''`, `verify-asset` under `contents: read`, the runner's `gh` version.
   - *Verify:* each risk marked confirmed or fixed, with the run URL.
 
 If D2–D4 fail before the upload: fix on a new branch, cut `v2.4.1`, repoint PS.YNAB's pins, and repeat. A bad `vX.Y.Z` is never moved (AGENTS.md).
@@ -93,3 +93,25 @@ If D2–D4 fail before the upload: fix on a new branch, cut `v2.4.1`, repoint PS
   - *Verify:* the issue is closed with every box checked.
 - [ ] **E4. Follow-ups.** Open, or confirm already open, the Gallery-readiness issue (harness checks) and a PS.GitHub adoption issue. **[approval]**
   - *Verify:* both issue links recorded here.
+
+## Proof, 2026-11-29
+
+PS.YNAB `v0.3.1`, both caller jobs pinned to `@v2.4.0` ([run 46206180352](https://github.com/jjohns-dev/PS.YNAB/actions/runs/46206180352)). PS.YNAB 0.3.1 is on the [PowerShell Gallery](https://www.powershellgallery.com/packages/PS.YNAB/0.3.1).
+
+| AC 21 | Evidence | Result |
+| ----- | -------- | ------ |
+| (a) `github.ref` is the caller's tag | publish log: `TAG: v0.3.1`; the version check passed | confirmed |
+| (b) the permissions read the release and its asset | `release view`, `download` and `verify-asset` succeeded under `contents: read` alone | confirmed |
+| (c) the secret reaches the step | the upload was accepted: `Published PS.YNAB 0.3.1 to the PowerShell Gallery.`; `Find-PSResource` returns 0.3.1, published 00:24:59 UTC | confirmed |
+| (d) skipped on `pull_request` | `publish / publish` skipped on [PS.YNAB#35](https://github.com/jjohns-dev/PS.YNAB/pull/35) and #36, with `release` a dry run (its GitHub release step skipped) | confirmed |
+| (e) a rerun of only `publish` takes the already-published skip | attempt 2: `verify-asset` passed again, then `::notice::PS.YNAB 0.3.1 is already on the PowerShell Gallery; nothing to publish.`; the release job was not rerun (attempt 2 carries attempt 1's timestamps) | confirmed |
+
+The order held: the GitHub release published at 00:24:44 UTC, the Gallery version at 00:24:59. `verify-asset` matched `sha256:343c012e…` against the immutable release's attestation; the asset digest is unchanged after the rerun.
+
+The design's open risks:
+
+- **`environment: ''` means no environment:** confirmed; the job ran with an empty `environment:` and no deployment.
+- **`verify-asset` under `contents: read`:** confirmed; `attestations: read` is not needed.
+- **The runner's `gh` has `verify-asset`:** confirmed on `ubuntu-latest`.
+- **`RequiredModules`:** not exercised (PS.YNAB declares none); still covered by the suites and the drift test only, until AWSAutomation or SecurityTools adopts.
+- **Caller-supplied `environment`:** not exercised; covered only by the reusable-workflow docs quoted in the requirements.
