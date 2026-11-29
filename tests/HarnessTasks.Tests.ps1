@@ -39,6 +39,7 @@ BeforeAll {
             RootModule        = 'Fixture.psm1'
             ModuleVersion     = '1.2.3'
             Author            = 'fixture'
+            Copyright         = '(c) 2026 fixture. Licensed under the MIT License.'
             Description       = 'fixture'
             PowerShellVersion = '7.0'
             ProjectUri        = 'https://example.invalid/fixture'
@@ -54,6 +55,7 @@ BeforeAll {
         $loader = 'foreach ($f in @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath ''*'') -Include ''*.ps1'' -Recurse)) { . $f.FullName }'
         Set-Content -Path (Join-Path -Path $root -ChildPath 'Fixture.psm1') -Value $loader
         Set-Content -Path (Join-Path -Path $root -ChildPath 'README.md') -Value '# Fixture'
+        Set-Content -Path (Join-Path -Path $root -ChildPath 'LICENSE') -Value @('MIT License', '', 'Copyright (c) 2026 fixture', '', 'Permission is hereby granted.')
         if (-not $NoPublic) {
             $public = New-Item -Path (Join-Path -Path $root -ChildPath 'Public') -ItemType 'Directory'
             if (-not $EmptyPublic) {
@@ -187,8 +189,8 @@ Describe -Name 'Test' -Fixture {
             'Get-Other.tests.windows.ps1'   = $passingTest
         }
         $windowsCount = if ($IsWindows) { 3 } else { 1 }
-        # 4 HELP + 1 LINK + 11 MANIFEST + 3 META + 1 PATH-LITERAL, FOR THE FIXTURE'S ONE PUBLIC FUNCTION
-        $sharedCount = 20
+        # 4 HELP + 1 LINK + 14 MANIFEST + 3 META + 1 PATH-LITERAL, FOR THE FIXTURE'S ONE PUBLIC FUNCTION
+        $sharedCount = 23
         $sharedSuites = @('help.tests.ps1', 'manifest.tests.ps1', 'meta.tests.ps1', 'pathliterals.tests.ps1')
     }
     It -Name 'runs cross-platform files, plus Windows-only files on Windows, under the default All scope' -Test {
@@ -206,6 +208,32 @@ Describe -Name 'Test' -Fixture {
         $junit = Get-FixtureJUnit -ProjectPath $project
         $junit.Suites | Should -Be (@('Get-Fixture.tests.ps1') + $sharedSuites)
         $junit.Tests | Should -Be (1 + $sharedCount)
+    }
+    It -Name 'leaves the Gallery suite out entirely, not skipped, without GalleryReadiness' -Test {
+        $project = Initialize-FixtureModule -Settings 'GalleryReadiness = $false'
+        $result = Invoke-FixtureBuild -ProjectPath $project -TaskList 'Test'
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $result.Output | Should -Not -BeLike '*gallery.tests.ps1*'
+        $junit = Get-FixtureJUnit -ProjectPath $project
+        $junit.Suites | Should -Not -Contain 'gallery.tests.ps1'
+        $junit.Tests | Should -Be (1 + $sharedCount)
+        $junit.Disabled | Should -Be 0
+    }
+    It -Name 'runs the Gallery suite with GalleryReadiness = $true' -Test {
+        $change = @{ Tags = 'fixture'; LicenseUri = 'https://example.invalid/fixture/LICENSE' }
+        $project = Initialize-FixtureModule -Settings 'GalleryReadiness = $true' -ManifestChange $change
+        $result = Invoke-FixtureBuild -ProjectPath $project -TaskList 'Test'
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+        $result.Output | Should -BeLike '*Shared suites: gallery.tests.ps1, help.tests.ps1*'
+        $junit = Get-FixtureJUnit -ProjectPath $project
+        $junit.Suites | Should -Contain 'gallery.tests.ps1'
+        $junit.Tests | Should -Be (1 + $sharedCount + 2)
+    }
+    It -Name 'fails the build on a Gallery-readiness defect once opted in' -Test {
+        $project = Initialize-FixtureModule -Settings 'GalleryReadiness = $true' -ManifestChange @{ Tags = 'fixture' }
+        $result = Invoke-FixtureBuild -ProjectPath $project -TaskList 'Test'
+        $result.ExitCode | Should -Not -Be 0
+        (Get-FixtureJUnit -ProjectPath $project).Failures | Should -Be 1
     }
     It -Name 'runs the shared suites under CrossPlatform' -Test {
         $project = Initialize-FixtureModule -Tests $mixedTests

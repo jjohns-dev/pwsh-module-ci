@@ -170,8 +170,9 @@ Task 'Test' -depends 'ImportStagingModule' {
     $containers = @(New-PesterContainer -Path $testScripts)
     if ($PesterScope -in 'All', 'CrossPlatform') {
         $sharedParams = @{
-            ProjectPath = $ProjectRoot
-            ModuleName  = $ModuleName
+            ProjectPath      = $ProjectRoot
+            ModuleName       = $ModuleName
+            GalleryReadiness = $HarnessSettings.GalleryReadiness
         }
         $shared = @(Get-HarnessSharedContainer @sharedParams)
         $containers += $shared

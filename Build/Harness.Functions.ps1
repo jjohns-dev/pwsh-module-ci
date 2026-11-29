@@ -92,7 +92,7 @@ function Get-HarnessSetting {
     .PARAMETER ProjectPath
         Root of the consumer module's checkout.
     .OUTPUTS
-        System.Collections.Hashtable with PSScriptAnalyzerExcludeRules, PesterExcludeTag and PesterStrictMode.
+        System.Collections.Hashtable with PSScriptAnalyzerExcludeRules, PesterExcludeTag, PesterStrictMode and GalleryReadiness.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Hashtable])]
@@ -106,6 +106,7 @@ function Get-HarnessSetting {
         PSScriptAnalyzerExcludeRules = [System.String[]] @()
         PesterExcludeTag             = [System.String[]] @()
         PesterStrictMode             = $false
+        GalleryReadiness             = $false
     }
 
     $path = Join-Path -Path $ProjectPath -ChildPath 'Build' -AdditionalChildPath 'harness.psd1'
@@ -125,15 +126,15 @@ function Get-HarnessSetting {
                 }
                 $settings[$key] = [System.String[]] $items
             }
-            'PesterStrictMode' {
+            { $_ -in 'PesterStrictMode', 'GalleryReadiness' } {
                 if ($value -isnot [System.Boolean]) {
-                    $message = 'PesterStrictMode in [{0}] must be $true or $false.' -f $path
+                    $message = '{0} in [{1}] must be $true or $false.' -f $key, $path
                     Write-Error -Message $message -ErrorAction 'Stop'
                 }
                 $settings[$key] = $value
             }
             default {
-                $allowed = 'PSScriptAnalyzerExcludeRules, PesterExcludeTag, PesterStrictMode'
+                $allowed = 'PSScriptAnalyzerExcludeRules, PesterExcludeTag, PesterStrictMode, GalleryReadiness'
                 $message = 'Unknown key [{0}] in [{1}]. Allowed keys: {2}.' -f $key, $path, $allowed
                 Write-Error -Message $message -ErrorAction 'Stop'
             }
@@ -525,12 +526,16 @@ function Get-HarnessSharedContainer {
         Invoke-Pester call as its own tests. Each is given only the keys it declares, so a suite
         that takes ProjectPath alone is never handed ModuleName. Containers come back in file
         name order; the Test task appends them after the consumer's, so they run last.
+        gallery.tests.ps1 is opt-in: it is left out entirely, not skipped, unless
+        -GalleryReadiness is set, so a module that does not publish reports nothing new.
     .PARAMETER SharedTestPath
         Folder holding the shared *.tests.ps1 files. Defaults to SharedTests beside this file.
     .PARAMETER ProjectPath
         Root of the consumer module's checkout.
     .PARAMETER ModuleName
         The consumer module's name.
+    .PARAMETER GalleryReadiness
+        Include the opt-in gallery.tests.ps1, from the consumer's harness.psd1 GalleryReadiness.
     .OUTPUTS
         Pester.ContainerInfo, one per shared suite.
     #>
@@ -545,11 +550,17 @@ function Get-HarnessSharedContainer {
         [System.String] $ProjectPath,
         [Parameter(Mandatory)]
         [ValidateNotNullOrEmpty()]
-        [System.String] $ModuleName
+        [System.String] $ModuleName,
+        [Parameter()]
+        [System.Management.Automation.SwitchParameter] $GalleryReadiness
     )
 
     $available = @{ ProjectPath = $ProjectPath; ModuleName = $ModuleName }
     $suites = @(Get-ChildItem -LiteralPath $SharedTestPath -Filter '*.tests.ps1' -File | Sort-Object -Property 'Name')
+    # OPT-IN SUITES ARE LEFT OUT, NOT SKIPPED, SO A REPO THAT HAS NOT OPTED IN REPORTS NOTHING NEW
+    if (-not $GalleryReadiness) {
+        $suites = @($suites.Where({ $_.Name -ne 'gallery.tests.ps1' }))
+    }
     if ($suites.Count -eq 0) {
         Write-Error -Message ('No shared suites found in [{0}].' -f $SharedTestPath) -ErrorAction 'Stop'
     }

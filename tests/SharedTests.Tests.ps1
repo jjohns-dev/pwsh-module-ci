@@ -67,7 +67,13 @@ BeforeDiscovery {
         ) -join [System.Environment]::NewLine
     }
 
-    # EACH CASE NAMES EXACTLY THE TESTS IT MUST FAIL (BY KEY) AND HOW MANY TESTS THE SUITE MUST RUN
+    # A LICENSE WITH AN MIT HEADING AND ONE COPYRIGHT LINE; Initialize-SharedFixture WRITES mitLicense('fixture') BY DEFAULT
+    function Get-MitLicense ([System.String] $CopyrightLine) {
+        @('MIT License', '', $CopyrightLine, '', 'Permission is hereby granted, free of charge, to any person obtaining a copy.') -join [System.Environment]::NewLine
+    }
+    $licensedPSData = @{ PSData = @{ ProjectUri = 'https://example.invalid/fixture'; Tags = @('fixture'); LicenseUri = 'https://example.invalid/fixture/LICENSE' } }
+
+    # EACH CASE NAMES EXACTLY THE TESTS IT MUST FAIL, AND ANY IT MUST SKIP (BY KEY), AND HOW MANY TESTS THE SUITE MUST RUN
     $suites = @(
         @{
             Suite = 'help.tests.ps1'
@@ -115,28 +121,55 @@ BeforeDiscovery {
                 Wildcard             = 'declares no wildcard in any export field'
                 ProjectUri           = 'declares a ProjectUri in PrivateData.PSData'
                 PowerShellVersion    = 'declares a PowerShellVersion of 5.1, or from 7.0 up to the running PowerShell'
+                License              = 'ships a LICENSE file at the repo root'
+                RightsReserved       = 'does not say All rights reserved in Copyright under an MIT LICENSE'
+                CopyrightHolder      = 'names the LICENSE copyright holder in Copyright'
                 ResolvedExports      = 'exports every Public/ function once the staged module is imported'
             }
             Cases = @(
-                @{ Case = 'a clean module'; Count = 11; Expect = @() }
-                @{ Case = 'FileList naming a missing file'; Count = 11; Change = @{ FileList = @('missing.txt') }; Expect = @('TestModuleManifest') }
-                @{ Case = 'RootModule without its extension'; Count = 11; Change = @{ RootModule = 'Fixture' }; Expect = @('RootModule') }
-                @{ Case = 'no Description'; Count = 11; Remove = @('Description'); Expect = @('Description') }
-                @{ Case = 'no Author'; Count = 11; Remove = @('Author'); Expect = @('Author') }
-                @{ Case = 'no Copyright'; Count = 11; Remove = @('Copyright'); Expect = @('Copyright') }
-                @{ Case = 'an empty FunctionsToExport'; Count = 11; Change = @{ FunctionsToExport = @() }; Expect = @('FunctionsNonEmpty', 'FunctionsMatchPublic', 'ResolvedExports') }
-                @{ Case = 'a declared function with no Public/ file'; Count = 11; Change = @{ FunctionsToExport = @('Get-Fixture', 'Get-Missing') }; Expect = @('FunctionsMatchPublic') }
-                @{ Case = 'a wildcard in AliasesToExport'; Count = 11; Change = @{ AliasesToExport = @('Fix*') }; Expect = @('Wildcard') }
-                @{ Case = 'no PrivateData'; Count = 11; Remove = @('PrivateData'); Expect = @('ProjectUri') }
-                @{ Case = 'PSData without ProjectUri'; Count = 11; Change = @{ PrivateData = @{ PSData = @{ Tags = @('fixture') } } }; Expect = @('ProjectUri') }
-                @{ Case = 'PowerShellVersion 5.1'; Count = 11; Change = @{ PowerShellVersion = '5.1' }; Expect = @() }
-                @{ Case = 'PowerShellVersion 7.0'; Count = 11; Change = @{ PowerShellVersion = '7.0' }; Expect = @() }
-                @{ Case = 'PowerShellVersion 3.0'; Count = 11; Change = @{ PowerShellVersion = '3.0' }; Expect = @('PowerShellVersion') }
-                @{ Case = 'PowerShellVersion 5.0'; Count = 11; Change = @{ PowerShellVersion = '5.0' }; Expect = @('PowerShellVersion') }
-                @{ Case = 'PowerShellVersion 6.2'; Count = 11; Change = @{ PowerShellVersion = '6.2' }; Expect = @('PowerShellVersion') }
-                @{ Case = 'no PowerShellVersion'; Count = 11; Remove = @('PowerShellVersion'); Expect = @('PowerShellVersion') }
-                @{ Case = 'PowerShellVersion above the running PowerShell'; Count = 11; Change = @{ PowerShellVersion = '99.0' }; Expect = @('PowerShellVersion', 'TestModuleManifest', 'ResolvedExports') }
-                @{ Case = 'a Public/ file whose function is misnamed'; Count = 11; Function = 'function Get-Other { ''ok'' }'; Expect = @('ResolvedExports') }
+                @{ Case = 'a clean module'; Count = 14; Expect = @() }
+                @{ Case = 'FileList naming a missing file'; Count = 14; Change = @{ FileList = @('missing.txt') }; Expect = @('TestModuleManifest') }
+                @{ Case = 'RootModule without its extension'; Count = 14; Change = @{ RootModule = 'Fixture' }; Expect = @('RootModule') }
+                @{ Case = 'no Description'; Count = 14; Remove = @('Description'); Expect = @('Description') }
+                @{ Case = 'no Author'; Count = 14; Remove = @('Author'); Expect = @('Author') }
+                @{ Case = 'no Copyright'; Count = 14; Remove = @('Copyright'); Expect = @('Copyright', 'CopyrightHolder') }
+                @{ Case = 'an empty FunctionsToExport'; Count = 14; Change = @{ FunctionsToExport = @() }; Expect = @('FunctionsNonEmpty', 'FunctionsMatchPublic', 'ResolvedExports') }
+                @{ Case = 'a declared function with no Public/ file'; Count = 14; Change = @{ FunctionsToExport = @('Get-Fixture', 'Get-Missing') }; Expect = @('FunctionsMatchPublic') }
+                @{ Case = 'a wildcard in AliasesToExport'; Count = 14; Change = @{ AliasesToExport = @('Fix*') }; Expect = @('Wildcard') }
+                @{ Case = 'no PrivateData'; Count = 14; Remove = @('PrivateData'); Expect = @('ProjectUri') }
+                @{ Case = 'PSData without ProjectUri'; Count = 14; Change = @{ PrivateData = @{ PSData = @{ Tags = @('fixture') } } }; Expect = @('ProjectUri') }
+                @{ Case = 'PowerShellVersion 5.1'; Count = 14; Change = @{ PowerShellVersion = '5.1' }; Expect = @() }
+                @{ Case = 'PowerShellVersion 7.0'; Count = 14; Change = @{ PowerShellVersion = '7.0' }; Expect = @() }
+                @{ Case = 'PowerShellVersion 3.0'; Count = 14; Change = @{ PowerShellVersion = '3.0' }; Expect = @('PowerShellVersion') }
+                @{ Case = 'PowerShellVersion 5.0'; Count = 14; Change = @{ PowerShellVersion = '5.0' }; Expect = @('PowerShellVersion') }
+                @{ Case = 'PowerShellVersion 6.2'; Count = 14; Change = @{ PowerShellVersion = '6.2' }; Expect = @('PowerShellVersion') }
+                @{ Case = 'no PowerShellVersion'; Count = 14; Remove = @('PowerShellVersion'); Expect = @('PowerShellVersion') }
+                @{ Case = 'PowerShellVersion above the running PowerShell'; Count = 14; Change = @{ PowerShellVersion = '99.0' }; Expect = @('PowerShellVersion', 'TestModuleManifest', 'ResolvedExports') }
+                @{ Case = 'a Public/ file whose function is misnamed'; Count = 14; Function = 'function Get-Other { ''ok'' }'; Expect = @('ResolvedExports') }
+                @{ Case = 'no LICENSE file'; Count = 14; NoLicense = $true; Expect = @('License'); Skip = @('RightsReserved', 'CopyrightHolder'); Mentions = @('No LICENSE file at the repo root') }
+                @{ Case = 'a non-MIT LICENSE'; Count = 14; License = 'Apache License, Version 2.0'; Expect = @(); Skip = @('RightsReserved', 'CopyrightHolder') }
+                @{ Case = 'All rights reserved under MIT'; Count = 14; Change = @{ Copyright = '(c) 2026 fixture. All rights reserved.' }; Expect = @('RightsReserved'); Mentions = @('Licensed under the MIT License') }
+                @{ Case = 'a holder that differs from the LICENSE'; Count = 14; Change = @{ Copyright = '(c) 2021 Justin Johns. Licensed under the MIT License.' }; License = (Get-MitLicense -CopyrightLine 'Copyright (c) 2021 Justin'); Expect = @('CopyrightHolder'); Mentions = @('names "Justin Johns" but the LICENSE names "Justin"', 'make the manifest or the LICENSE match') }
+                @{ Case = 'both rules broken at once'; Count = 14; Change = @{ Copyright = '(c) just9539. All rights reserved.' }; License = (Get-MitLicense -CopyrightLine 'Copyright (c) 2021 Justin'); Expect = @('RightsReserved', 'CopyrightHolder') }
+                @{ Case = 'an MIT LICENSE with no copyright line'; Count = 14; License = 'MIT License'; Expect = @('CopyrightHolder'); Mentions = @('the MIT LICENSE has no') }
+                @{ Case = 'a year range against a single LICENSE year'; Count = 14; Change = @{ Copyright = '(c) 2018-2026 fixture. Licensed under the MIT License.' }; License = (Get-MitLicense -CopyrightLine 'Copyright (c) 2021 fixture'); Expect = @() }
+                @{ Case = 'a holder with and contributors on both sides'; Count = 14; Change = @{ Copyright = '(c) 2021 Justin Johns and contributors. Licensed under the MIT License.' }; License = (Get-MitLicense -CopyrightLine 'Copyright (c) 2021 Justin Johns and contributors'); Expect = @() }
+                @{ Case = 'the recommended wording'; Count = 14; Change = @{ Copyright = '(c) 2026 fixture. Licensed under the MIT License.' }; Expect = @() }
+            )
+        }
+        @{
+            Suite = 'gallery.tests.ps1'
+            Names = @{
+                Tags       = 'declares at least one tag in PrivateData.PSData.Tags'
+                LicenseUri = 'declares a LicenseUri in PrivateData.PSData'
+            }
+            Cases = @(
+                @{ Case = 'Tags and LicenseUri present'; Count = 2; Change = @{ PrivateData = $licensedPSData }; Expect = @() }
+                @{ Case = 'no Tags'; Count = 2; Change = @{ PrivateData = @{ PSData = @{ ProjectUri = 'https://example.invalid/fixture'; LicenseUri = 'https://example.invalid/fixture/LICENSE' } } }; Expect = @('Tags') }
+                @{ Case = 'an empty Tags'; Count = 2; Change = @{ PrivateData = @{ PSData = @{ ProjectUri = 'https://example.invalid/fixture'; Tags = @(); LicenseUri = 'https://example.invalid/fixture/LICENSE' } } }; Expect = @('Tags') }
+                @{ Case = 'a whitespace-only tag'; Count = 2; Change = @{ PrivateData = @{ PSData = @{ ProjectUri = 'https://example.invalid/fixture'; Tags = @(' '); LicenseUri = 'https://example.invalid/fixture/LICENSE' } } }; Expect = @('Tags') }
+                @{ Case = 'no LicenseUri'; Count = 2; Change = @{ PrivateData = @{ PSData = @{ ProjectUri = 'https://example.invalid/fixture'; Tags = @('fixture') } } }; Expect = @('LicenseUri') }
+                @{ Case = 'no PrivateData'; Count = 2; Remove = @('PrivateData'); Expect = @('Tags', 'LicenseUri') }
             )
         }
         @{
@@ -214,9 +247,16 @@ BeforeAll {
             [System.String] $Function = 'function Get-Fixture { ''ok'' }',
             [System.Collections.IDictionary] $Files,
             [System.Management.Automation.SwitchParameter] $Git,
-            [System.String[]] $Track
+            [System.String[]] $Track,
+            [System.String] $License = (@('MIT License', '', 'Copyright (c) 2026 fixture', '', 'Permission is hereby granted, free of charge, to any person obtaining a copy.') -join [System.Environment]::NewLine),
+            [System.Management.Automation.SwitchParameter] $NoLicense
         )
         $root = Join-Path -Path $TestDrive -ChildPath ([System.Guid]::NewGuid())
+        New-Item -Path $root -ItemType 'Directory' -Force | Out-Null
+        # EVERY FIXTURE SHIPS AN MIT LICENSE MATCHING ITS '(c) fixture' COPYRIGHT, SO ONLY THE LICENSE CASES TOUCH THE COPYRIGHT RULES
+        if (-not $NoLicense) {
+            Set-Content -Path (Join-Path -Path $root -ChildPath 'LICENSE') -Value $License
+        }
         $public = New-Item -Path (Join-Path -Path $root -ChildPath 'Public') -ItemType 'Directory' -Force
         Set-Content -Path (Join-Path -Path $public -ChildPath 'Get-Fixture.ps1') -Value $Function
         $loader = 'foreach ($f in @(Get-ChildItem -Path (Join-Path -Path $PSScriptRoot -ChildPath ''Public'') -Filter ''*.ps1'')) { . $f.FullName }'
@@ -292,7 +332,7 @@ Describe -Name '<Suite> (<Mode>)' -ForEach $runs -Fixture {
     BeforeAll {
         $runCases = @(foreach ($c in $Cases) {
                 $fixtureParams = @{}
-                foreach ($k in 'Change', 'Remove', 'Function', 'Files', 'Git', 'Track') {
+                foreach ($k in 'Change', 'Remove', 'Function', 'Files', 'Git', 'Track', 'License', 'NoLicense') {
                     if ($c.ContainsKey($k)) { $fixtureParams[$k] = $c[$k] }
                 }
                 [PSCustomObject] @{ Case = $c.Case; ProjectPath = (Initialize-SharedFixture @fixtureParams); NoData = $false }
@@ -308,10 +348,14 @@ Describe -Name '<Suite> (<Mode>)' -ForEach $runs -Fixture {
         $caseResults = @($results.Where({ $_.Case -eq $Case }))
         $caseResults.Where({ $_.Test -eq '<container>' }) | Should -BeNullOrEmpty -Because ($caseResults.Message -join ' ')
         $caseResults | Should -HaveCount $Count
-        $failedResults = @($caseResults.Where({ $_.Result -ne 'Passed' }))
+        # A SKIP IS ASSERTED AS EXACTLY AS A FAILURE: A TEST THAT STARTS SKIPPING MUST NOT LOOK LIKE ONE THAT PASSES
+        $failedResults = @($caseResults.Where({ $_.Result -notin 'Passed', 'Skipped' }))
         $failed = (@($failedResults.ForEach({ $_.Test })) | Sort-Object) -join ' | '
         $expected = (@($Expect.ForEach({ $Names[$_] })) | Sort-Object) -join ' | '
         $failed | Should -BeExactly $expected -Because ($failedResults.Message -join ' ')
+        $skipped = (@($caseResults.Where({ $_.Result -eq 'Skipped' }).ForEach({ $_.Test })) | Sort-Object) -join ' | '
+        $expectedSkips = (@(@($_['Skip']).Where({ $_ }).ForEach({ $Names[$_] })) | Sort-Object) -join ' | '
+        $skipped | Should -BeExactly $expectedSkips
         foreach ($fileName in @($_['Mentions']).Where({ $_ })) {
             ($failedResults.Message -join ' ') | Should -BeLike ('*{0}*' -f $fileName) -Because 'a failure must name the offending file'
         }

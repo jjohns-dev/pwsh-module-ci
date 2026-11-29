@@ -127,6 +127,10 @@ jobs:
 
 Pass the key by name, never with `secrets: inherit`. On a pull request the job is skipped, not failed: it runs only on a `refs/tags/v*` ref. It checks out nothing and installs no build tools; it needs `contents: read` to read your release.
 
+### Gallery-readiness checks
+
+In the same PR that adds the `publish` job, add `Build/harness.psd1` with `GalleryReadiness = $true` (or add the key to your existing file). The shared `gallery.tests.ps1` then checks on every PR that the manifest declares `Tags` and a `LicenseUri` in `PrivateData.PSData`, so a gap is caught before a tag is cut, not at upload. It adds 2 executed tests, so re-derive your `min-tests` floor from that PR's run. Needs `v2.5.0` or later: an older harness fails the build on the unknown key.
+
 ### The API key
 
 - **Create one key per package** on the Gallery, scoped to that package's name, with the **Push new or update packages** permission.
@@ -278,11 +282,28 @@ From `v2.1.0` the harness also runs suites of its own against your module, from 
 | Suite | Tests | Checks |
 | ----- | ----- | ------ |
 | `help.tests.ps1` | 4 per exported function, plus 1 | each function has comment-based help with a `.SYNOPSIS`, a `.DESCRIPTION` and an `.EXAMPLE`, and a non-empty `.PARAMETER` for exactly its declared parameters, common parameters excepted; one test checks that every `.LINK` URI is a well-formed absolute `http` or `https` URI, offline, and skips a `.LINK` naming a command. A function with a `DynamicParam` block may document parameters it does not declare statically |
-| `manifest.tests.ps1` | 11 | passes `Test-ModuleManifest`; `RootModule` is `<Module>.psm1`; non-empty `Description`, `Author` and `Copyright`; `FunctionsToExport` non-empty and equal to the `Public/*.ps1` names; no `*` in any export field; `ProjectUri` in `PrivateData.PSData`; `PowerShellVersion` exactly `5.1`, or from `7.0` up to the PowerShell running the tests; and, after importing the staged module, every `Public/` function actually exported |
+| `manifest.tests.ps1` | 14 | passes `Test-ModuleManifest`; `RootModule` is `<Module>.psm1`; non-empty `Description`, `Author` and `Copyright`; `FunctionsToExport` non-empty and equal to the `Public/*.ps1` names; no `*` in any export field; `ProjectUri` in `PrivateData.PSData`; `PowerShellVersion` exactly `5.1`, or from `7.0` up to the PowerShell running the tests; a `LICENSE` file at the repo root and, from `v2.5.0`, a `Copyright` consistent with it (see [Copyright and LICENSE](#copyright-and-license)); and, after importing the staged module, every `Public/` function actually exported |
 | `meta.tests.ps1` | 3 | no UTF-8 BOM, no tab and no `0x00` byte in any `.ps1`, `.psm1`, `.psd1`, `.json`, `.xml`, `.cmd`, `.mof`, `.gitignore` or `.gitattributes` outside `.git/`, `Staging/` and `Artifacts/`, dot-folders included, and skipping files git ignores; one test per check, each failure naming every file |
 | `pathliterals.tests.ps1` | 1 per `Public/*.ps1` | no backslash after `$HOME`, `$PSScriptRoot`, `$PWD` or `$TestDrive` inside a string; comments and help do not count |
 
-So a repo with `n` public functions runs `15 + 5n` shared tests. Do not keep your own copies of these checks: delete `Tests/Common/help.tests.ps1`, `manifest.tests.ps1`, `meta.tests.ps1`, `PathLiterals.tests.ps1` and `MetaFixers.psm1`, or `Tests/Unit/Module.tests.ps1`, and recalculate `min-tests` from the next run. Function unit tests stay in your repo.
+So a repo with `n` public functions runs `18 + 5n` shared tests (`15 + 5n` before `v2.5.0`), plus 2 more with [`GalleryReadiness`](#buildharnesspsd1). Do not keep your own copies of these checks: delete `Tests/Common/help.tests.ps1`, `manifest.tests.ps1`, `meta.tests.ps1`, `PathLiterals.tests.ps1` and `MetaFixers.psm1`, or `Tests/Unit/Module.tests.ps1`, and recalculate `min-tests` from the next run. Function unit tests stay in your repo.
+
+#### Copyright and LICENSE
+
+From `v2.5.0` the manifest suite checks that your manifest's `Copyright` agrees with the `LICENSE` file at your repo root ([#105](https://github.com/jjohns-dev/pwsh-module-ci/issues/105)):
+
+- **No `LICENSE` fails:** a public module without a license grants no rights to use it.
+- **A `LICENSE` that doesn't start with `MIT License` skips** the two rules below, with the reason in the result. Both rules assume MIT.
+- **Under MIT, `Copyright` must not say "All rights reserved"**, which contradicts the license.
+- **Under MIT, `Copyright` must name the same holder** as the LICENSE's `Copyright (c) <years> <holder>` line. The holder is the text after the year, up to the first sentence end, so `Justin Johns and contributors` is compared whole. The year is not compared: a manifest's `2018-2026` may outrun the LICENSE's first year.
+
+Recommended wording, which passes both rules:
+
+```powershell
+Copyright = '(c) 2026 Justin Johns. Licensed under the MIT License.'
+```
+
+When the holders differ, change whichever is wrong, the manifest or the LICENSE, so both name the copyright holder.
 
 Your tests run in the harness's session and can read `$env:HARNESS_PROJECT_PATH`, `$env:HARNESS_MODULE_NAME` and `$env:HARNESS_MANIFEST_PATH`. The legacy `$env:BHProjectPath`, `$env:BHProjectName` and `$env:BHPSModuleManifest` are set to the same values for tests that still read them.
 
@@ -318,8 +339,9 @@ Optional, and only for a genuine difference that must also apply to local runs. 
 | `PSScriptAnalyzerExcludeRules` | string array | none | AWSAutomation, whose `AWS.Tools.*` calls never take a `PSCredential` |
 | `PesterExcludeTag` | string array | none | PS.SSL, whose `Network` tests call a live endpoint |
 | `PesterStrictMode` | boolean | `$false` | none at present; runs a repo's tests under `Set-StrictMode -Version Latest` |
+| `GalleryReadiness` | boolean | `$false` | from `v2.5.0`, a module that publishes with [`publish-gallery.yml`](#publishing-to-the-powershell-gallery); adds the shared `gallery.tests.ps1` (`Tags` and `LicenseUri` in `PrivateData.PSData`). Without it the suite is not loaded at all |
 
-An unknown key, or a value of the wrong type, fails the build, so a misspelt setting cannot be silently ignored. Exclusions apply to both the build's `Analyze` task and the Security-tab scan. Prefer an inline `SuppressMessageAttribute` when a finding is confined to a few files, such as a test fixture, so the rule stays on for the rest of the module.
+An unknown key, or a value of the wrong type, fails the build, so a misspelt setting cannot be silently ignored. That includes a key newer than the harness you run: add `GalleryReadiness` only once your callers run `v2.5.0` or later, and not while a caller is pinned to an older `vX.Y.Z`. Exclusions apply to both the build's `Analyze` task and the Security-tab scan. Prefer an inline `SuppressMessageAttribute` when a finding is confined to a few files, such as a test fixture, so the rule stays on for the rest of the module.
 
 **Running excluded tests.** The harness always applies `PesterExcludeTag` and has no override. Run tagged tests with Pester directly from the repo root, pointing `-Path` at the files that hold them, for example PS.SSL's network tests:
 
