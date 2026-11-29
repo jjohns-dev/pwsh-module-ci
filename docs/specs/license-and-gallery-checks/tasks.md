@@ -2,11 +2,11 @@
 
 - **Tracking:** [#105](https://github.com/jjohns-dev/pwsh-module-ci/issues/105)
 - **Requirements and design:** the body of #105, which records every decision, the fleet evidence, the rule and the rejected alternatives. This spec is tasks-only by decision (2026-11-29): a separate requirements and design would restate the issue.
-- **Status:** Draft — 2026-11-29
+- **Status:** Approved — 2026-11-29
 
 Ships as `v2.5.0`: a minor under ADR-0002 (no call changes; the copyright check turns not-broken repos red, which is not breaking). Tasks run in order and leave the branch green. Anything that writes outside this clone is marked **[approval]**.
 
-**Rollout, decided 2026-11-29.** `v2` moves as soon as `v2.5.0` is cut, and D then proves the release on SecurityTools (green), PS.GHOps (red, then fixed) and PS.YNAB (opt-in, then fixed and released) through `@v2` itself. There are no other cleanup PRs: each other consumer that fails the copyright check is red until its own next PR carries the fix. A wrong check is fixed forward with `v2.5.1`. This departs, at the maintainer's direction, from AGENTS.md's rule to pin consumers to the immutable `vX.Y.Z` before moving the major tag. Consequences accepted: a red repo's next PR of any kind (a Dependabot bump included) cannot merge until it includes the fix, and neither can a release, since `release.yml` runs the same tests. So the failure messages must say exactly what to change.
+**Rollout, decided 2026-11-29.** `v2` moves as soon as `v2.5.0` is cut, and D then proves the release on SecurityTools (green), PS.GHOps (red, then fixed) and PS.YNAB (opt-in, then fixed and released) through `@v2` itself. There are no other cleanup PRs: each other consumer that fails the copyright check is red until its own next PR carries the fix. A wrong check is fixed forward with `v2.5.1`. This departs, at the maintainer's direction and as a one-off (AGENTS.md is unchanged), from AGENTS.md's rule to pin consumers to the immutable `vX.Y.Z` before moving the major tag. Consequences accepted: a red repo's next PR of any kind (a Dependabot bump included) cannot merge until it includes the fix, and neither can a release, since `release.yml` runs the same tests. So the failure messages must say exactly what to change.
 
 ## B. Implement (this branch, `feat/license-and-gallery-checks`; spec and code in one PR)
 
