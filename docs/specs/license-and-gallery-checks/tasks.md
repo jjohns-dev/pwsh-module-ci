@@ -2,7 +2,7 @@
 
 - **Tracking:** [#105](https://github.com/jjohns-dev/pwsh-module-ci/issues/105)
 - **Requirements and design:** the body of #105, which records every decision, the fleet evidence, the rule and the rejected alternatives. This spec is tasks-only by decision (2026-11-29): a separate requirements and design would restate the issue.
-- **Status:** Approved — 2026-11-29
+- **Status:** Complete — 2026-11-29 (approved 2026-11-29)
 
 Ships as `v2.5.0`: a minor under ADR-0002 (no call changes; the copyright check turns not-broken repos red, which is not breaking). Tasks run in order and leave the branch green. Anything that writes outside this clone is marked **[approval]**.
 
@@ -47,28 +47,42 @@ Ships as `v2.5.0`: a minor under ADR-0002 (no call changes; the copyright check 
 - [x] **B7. Full local run.** `pwsh -File tests/Invoke-VerificationTest.ps1`.
   - *Verify:* exits 0; the count is 347 plus the cases added in B1–B4.
   - *Result, 2026-11-29:* exit 0, 389 passed (347 plus 42).
-- [ ] **B8. PR and merge.** Push, open the PR with the ADR-0002 classification against the nine consumers, wait for green, merge. **[approval]**
+- [x] **B8. PR and merge.** [#108](https://github.com/jjohns-dev/pwsh-module-ci/pull/108), merged as `33fbcca`; 389 passed on ubuntu and on windows. Push, open the PR with the ADR-0002 classification against the nine consumers, wait for green, merge. **[approval]**
   - *Verify:* `actionlint` and `verify Pester result step` green on ubuntu and windows; `templates/Build/build.ps1` unchanged (the shim is fleet-identical).
 
 ## C. Release `v2.5.0` and move `v2`
 
-- [ ] **C1.** Cut annotated `v2.5.0` on the merge commit and its GitHub release, notes from `v2.4.0`. **[approval]**
+- [x] **C1.** *Done:* `v2.5.0` on `33fbcca`, [release](https://github.com/jjohns-dev/pwsh-module-ci/releases/tag/v2.5.0) immutable. Cut annotated `v2.5.0` on the merge commit and its GitHub release, notes from `v2.4.0`. **[approval]**
   - *Verify:* `v2.5.0^{commit}` is the merge commit; the release is immutable.
-- [ ] **C2. Move `v2` to `v2.5.0`.** Straight after C1, before D, so D runs on what the fleet runs. **[approval]** (admin-only tag)
+- [x] **C2. Move `v2` to `v2.5.0`.** *Done:* `refs/tags/v2^{}` is `33fbcca`, tag object `aed6ec7` (was `69c1664`, on `v2.4.0`). Straight after C1, before D, so D runs on what the fleet runs. **[approval]** (admin-only tag)
   - *Verify:* `refs/tags/v2^{}` is the `v2.5.0` commit.
 
 ## D. Prove on three repos through the moved `v2`, then fix them
 
 No pins: `v2` already points at `v2.5.0`, so each run below exercises exactly what the fleet now runs. A problem found here is fixed forward with `v2.5.1` (cut, move `v2`, redo the step).
 
-- [ ] **D1. SecurityTools, green.** Rerun its latest `ci` run on `main`; no change needed, since its manifest already matches its LICENSE. **[approval]** (rerun)
+- [x] **D1. SecurityTools, green.** *Done:* rerun of run `45262643924` green on both legs through `aed6ec7`; on ubuntu the three copyright tests executed and passed, and no Gallery test appeared. Its windows leg runs only `WindowsOnly` tests, where the shared suites do not run, so they are absent there by design. Rerun its latest `ci` run on `main`; no change needed, since its manifest already matches its LICENSE. **[approval]** (rerun)
   - *Verify:* green on every leg; the copyright test executed and passed, not skipped, in the JUnit result; no Gallery test appears (no key).
-- [ ] **D2. PS.GHOps, red, then fixed.** Rerun its latest `ci` run on `main`, then open its fix PR with the manifest `Copyright` line and merge it. **[approval]** (rerun, PR, merge)
+- [x] **D2. PS.GHOps, red, then fixed.** *Done:* rerun of run `43970769807` red on both legs with exactly one failure, the All rights reserved test, its message quoting the recommended wording; fixed in [PS.GHOps#27](https://github.com/jjohns-dev/PS.GHOps/pull/27), green with that test passing (155 per leg). Rerun its latest `ci` run on `main`, then open its fix PR with the manifest `Copyright` line and merge it. **[approval]** (rerun, PR, merge)
   - *Verify:* the rerun is red, failing exactly the copyright test, with a message that quotes the recommended wording; the PR run is green.
-- [ ] **D3. PS.YNAB, opt-in proven, then fixed and released.** One PR. First push: `Build/harness.psd1` with `GalleryReadiness = $true` and nothing else. Second push: the manifest `Copyright` fix, the `min-tests` floor re-derived from that run's executed count per its AGENTS.md, and `ModuleVersion` 0.3.2. Merge, then push the signed `v0.3.2` tag. **[approval]** (PR, merge, tag)
+- [x] **D3. PS.YNAB, opt-in proven, then fixed and released.** *Done:* [PS.YNAB#38](https://github.com/jjohns-dev/PS.YNAB/pull/38). First push (`3903e63`): 424 executed, both Gallery tests passed, only the All rights reserved test failed. Second push (`c5d3f42`): green, floor 409 → 414. Signed `v0.3.2` on `55c8f81`; [run 46226504110](https://github.com/jjohns-dev/PS.YNAB/actions/runs/46226504110) published 0.3.2 through `publish-gallery.yml@v2` after `verify-asset` passed, and the Gallery shows `(c) 2026 Justin Johns. Licensed under the MIT License.` One PR. First push: `Build/harness.psd1` with `GalleryReadiness = $true` and nothing else. Second push: the manifest `Copyright` fix, the `min-tests` floor re-derived from that run's executed count per its AGENTS.md, and `ModuleVersion` 0.3.2. Merge, then push the signed `v0.3.2` tag. **[approval]** (PR, merge, tag)
   - *Verify:* the first push runs the Gallery suite's two tests (passing) and fails only the copyright test; the second push is green; `publish` uploads 0.3.2 through `publish-gallery.yml@v2`, the first unpinned publish, and the Gallery shows the corrected Copyright.
 
 ## E. Close out
 
-- [ ] **E1.** Tick these tasks, mark this spec complete, close #105 with links to the PR, D's runs and PRs and PS.YNAB's release, and list the repos still red and what each needs (manifest line; LICENSE holder for PS.Log, PS.SSL, AWSAutomation). Note in #106 that PS.GitHub's adoption also sets `GalleryReadiness`. **[approval]**
+- [x] **E1.** Tick these tasks, mark this spec complete, close #105 with links to the PR, D's runs and PRs and PS.YNAB's release, and list the repos still red and what each needs (manifest line; LICENSE holder for PS.Log, PS.SSL, AWSAutomation). Note in #106 that PS.GitHub's adoption also sets `GalleryReadiness`. **[approval]**
   - *Verify:* #105 closed; every box here checked.
+
+## Still to fix (2026-11-29)
+
+Each of these fails the copyright test from its next CI run and is fixed in its own next PR, by decision.
+
+| Repo | Needs |
+| ---- | ----- |
+| PS.Log | the manifest line, replacing `just9539`; LICENSE holder `Justin` → `Justin Johns` |
+| PS.GitHub | the manifest line |
+| PS.SSL | the manifest line; LICENSE holder `Justin` → `Justin Johns` |
+| AWSAutomation | the manifest line; LICENSE holder `Justin` → `Justin Johns` |
+| joplin-mcp-pwsh | the manifest line |
+
+The manifest line is `(c) <year or years> Justin Johns. Licensed under the MIT License.` SecurityTools, ArcGISEnterprise, PS.GHOps and PS.YNAB already pass.
