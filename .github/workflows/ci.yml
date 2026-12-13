@@ -208,7 +208,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Publish Pester results
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
         # Only publish when a JUnit file actually exists. This step is display
         # only: fail-on-* stay false because "Verify Pester results" above is the
         # gate, and a missing file is already a hard failure there.
