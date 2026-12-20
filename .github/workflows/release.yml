@@ -50,6 +50,47 @@ jobs:
         run: |
           & "$env:RUNNER_TEMP/harness/Build/build.ps1" -ProjectPath $env:GITHUB_WORKSPACE -TaskList 'CombineFunctionsAndStage'
 
+      # The release takes the tag's name and the zip the manifest's version; an immutable release locks a mismatch in.
+      # Right after staging, so a mismatch fails before analysis and tests, and long before the release step.
+      - name: Check the tag matches the module version
+        shell: pwsh
+        id: tag-version
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # A pull request's dry run has no tag to compare. The runner sets GITHUB_REF_TYPE and GITHUB_REF_NAME on every event.
+          if ($env:GITHUB_REF_TYPE -ne 'tag') {
+              Write-Host -Object ('::notice::Ref [{0}] is a {1}, not a tag; the tag-version check does not apply.' -f $env:GITHUB_REF_NAME, $env:GITHUB_REF_TYPE)
+              exit 0
+          }
+
+          # The staged manifest, which is what the zip ships: CombineFunctionsAndStage writes Staging/<Module>/<Module>.psd1.
+          $moduleDirs = @(Get-ChildItem -Path 'Staging' -Directory)
+          if ($moduleDirs.Count -ne 1) {
+              throw ('Expected exactly one module folder under Staging/, found {0}.' -f $moduleDirs.Count)
+          }
+          $module = $moduleDirs[0].Name
+          $manifestPath = Join-Path -Path $moduleDirs[0].FullName -ChildPath ('{0}.psd1' -f $module)
+          if (-not (Test-Path -LiteralPath $manifestPath -PathType 'Leaf')) {
+              throw ('Expected the staged manifest at [Staging/{0}/{0}.psd1]; it is missing.' -f $module)
+          }
+
+          # Read as data, as publish-gallery.yml does: Test-ModuleManifest would also validate things this check is not about.
+          $manifest = Import-PowerShellDataFile -LiteralPath $manifestPath
+          $expected = 'v{0}' -f $manifest.ModuleVersion
+          $prerelease = "$($manifest.PrivateData.PSData.Prerelease)"
+          if (-not [System.String]::IsNullOrWhiteSpace($prerelease)) {
+              $expected = '{0}-{1}' -f $expected, $prerelease
+          }
+
+          if ($env:GITHUB_REF_NAME -ne $expected) {
+              Write-Host -Object ('::error::Tag [{0}] does not match {1}''s manifest, which declares [{2}] (ModuleVersion, plus PrivateData.PSData.Prerelease when set). Fix the manifest and tag the fixed commit with the next version; an immutable release locks this tag.' -f $env:GITHUB_REF_NAME, $module, $expected)
+              exit 1
+          }
+
+          Write-Host -Object ('Tag [{0}] matches {1}''s manifest.' -f $env:GITHUB_REF_NAME, $module)
+          exit 0
+
       - name: Run PSScriptAnalyzer
         shell: pwsh
         run: |
