@@ -60,6 +60,8 @@ jobs:
 
 The release caller's `pull_request` trigger runs the whole release path on every PR (build, test, verify, upload the artifact) and skips only publishing, so a PR proves the release works before a tag is pushed. If the job carries an `if:` that admits only tags, widen it to `startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request'`, or the PR run is skipped.
 
+On a tag, `release.yml` fails right after staging unless the tag equals `v` plus the staged manifest's `ModuleVersion`, plus `-<Prerelease>` when `PrivateData.PSData.Prerelease` is set: `v1.2.3` for `1.2.3`, `v1.2.3-beta1` for `1.2.3` with `Prerelease = 'beta1'`. The release takes the tag's name and the zip takes the manifest's version, so without the check a mismatch publishes a release whose asset is a different version, and an immutable release locks it in. To recover, fix the manifest and tag the fixed commit with the next version. On a pull request the check is skipped with a notice, since there is no tag to compare. Needs `v2.6.0` or later.
+
 Each workflow checks this repo out at its own commit and moves it to the runner's temporary folder, outside your checkout, before running it against your checkout. So the harness version always matches the workflow version you pinned, and your tests, analysis and package never see the harness's files. `v2.0.0` left it in `.harness/` inside your checkout, where a test that walks the repo found it on Windows ([#77](https://github.com/jjohns-dev/pwsh-module-ci/issues/77)).
 
 ### Inputs
