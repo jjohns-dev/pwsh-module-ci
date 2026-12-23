@@ -10,7 +10,7 @@ Accepted — 2026-10-11
 - The repository ruleset `protect-release-tags` (id `22409717`) targets `refs/tags/v*` and blocks `update` and `deletion`. It was created on 2026-09-06, alongside the `protect-main` branch ruleset and about ten minutes after `v1` was last moved. No issue, ADR or doc records its intent, and it was never edited afterwards.
 - Unlike `protect-main`, it had **no bypass actors**, so `current_user_can_bypass` was `never` even for the owner. The `v*` pattern therefore froze `v1` along with the version tags.
 - Nothing needed `v1` to move again until issue #6. On 2026-10-11 `git push --force origin v1` was rejected with `GH013: Cannot update this protected ref`, after every consumer had been confirmed on `v1.3.1`.
-- The org baseline (`jjohns-dev/.github`, ADR-0002 and `docs/repo-baseline.md`) gives branch rulesets an admin bypass (`RepositoryRole` / `actor_id` 5 / `always`) as the owner's escape hatch. It does not cover tag rulesets.
+- The org baseline (`jjohns-dev/org-config`, ADR-0002 and `docs/repo-baseline.md`) gives branch rulesets an admin bypass (`RepositoryRole` / `actor_id` 5 / `always`) as the owner's escape hatch. It does not cover tag rulesets.
 - `v1` is what all six consumers execute. Whoever can move it can change the CI of every consumer at once, so it needs at least as much protection as any other tag.
 - When rulesets overlap, GitHub aggregates their rules and applies the most restrictive. Its docs do not say whether a bypass granted in one ruleset exempts the actor from another, so protection that depends on how two overlapping rulesets interact rests on undocumented behavior.
 
