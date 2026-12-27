@@ -6,5 +6,7 @@ updates:
     schedule:
       interval: "weekly"
       day: "sunday"
+    cooldown:
+      default-days: 5
     reviewers:
       - "johnsarie27"
